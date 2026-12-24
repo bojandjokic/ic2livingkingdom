@@ -27,4 +27,14 @@ node tests/smoke.cjs
 
 The integration harness exercises real sprite decoding and native Canvas rendering, farm cycles, livestock market transactions, role experience, save restoration, performance mode, and multiple simulation days with silent audio and a mocked DOM. To capture the simulated map, set `IC2_SCREENSHOT` to an output PNG path.
 
-The title fragments and graphics were independently decoded and validated. Full browser UI/interaction, sound, deployed-site checks, and long-session balance/performance benchmarks remain manual QA. The harness is not a replacement for a real browser.
+The title fragments and graphics were independently decoded and validated.
+
+A real browser smoke test is included in `tests/browser.cjs`, with GitHub Actions configuration in `.github/workflows/living-kingdom-qa.yml`:
+
+```sh
+npm install --no-save playwright
+npx playwright install chromium
+node tests/browser.cjs
+```
+
+The browser test checks the menu artwork, actual buttons, farm market, save restoration, and rendering in both graphics modes. It requires a functional Chromium installation. Audio, deployment checks, and long-session balance/performance benchmarks still require separate QA.
