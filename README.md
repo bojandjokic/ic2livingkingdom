@@ -11,7 +11,7 @@ python3 -m http.server 8000
 Visit http://localhost:8000/. Use HTTP rather than opening index.html as a local file; the original title PNG is reconstructed from local text segments.
 
 ## Living Kingdom update
-- Original painted building sprites and title artwork preserved; cached 3× animated sheep/cattle, seasonal foliage, role-specific building accessories, individually varied villager garments and appearance, ground details, contact shadows, and existing day/night lighting.
+- Original title artwork preserved; earlier rendering pass added cached 3× animated sheep/cattle, seasonal foliage, role-specific building accessories, individually varied villager garments and appearance, ground details, contact shadows, and existing day/night lighting.
 - Pasture condition affects food, milk, wool, cattle, and hides. Farm inspection includes a rest/resume control; resting keeps the cycle and already-produced goods. Winter and drought increase wear.
 - Farm goods market: sheep/cattle products can be imported or sold at changing prices. Uses existing treasury and storage accounting.
 - Occupational FSM now distinguishes husbandry, pasture rest, cultivation, milling, smithing, teaching, research, and stock handling. Experience is job-specific; the actual assigned worker's skill determines the existing output bonus. Existing saves retain their fields.
@@ -38,3 +38,26 @@ node tests/browser.cjs
 ```
 
 The browser test checks the menu artwork, actual buttons, farm market, save restoration, and rendering in both graphics modes. It requires a functional Chromium installation. Audio, deployment checks, and long-session balance/performance benchmarks still require separate QA.
+
+## Remastered artwork — December 2026
+The default renderer now uses six new original WebP atlases, not decoration
+over the original assets: 38 mapped building types (including separate animated
+windmill sails and sawmill wheel), seasonal trees, undergrowth, rocks, projected
+ground/water textures, ripe crops, four villager walk sets, and grazing livestock.
+The build menu uses the new miniatures. Both HD and performance modes render
+the same new terrain/buildings; the former retains richer motion and effects.
+
+Old saves use the new renderer automatically. The classic art is retained as
+a fallback if the corresponding new atlas fails to load. Advanced buildings,
+articulated work/carry/rear-facing villagers, walking animals and specialized
+animations without replacement sheets still use the established renderer.
+
+### Screenshots of the running Canvas engine
+Both captures are from the same deterministic test settlement, not concept art.
+The test fixture adds buildings for the comparison; ordinary games retain their
+normal starting resources and construction rules.
+
+- [Remastered](docs/remastered-preview.webp)
+- [Classic rendering](docs/classic-preview.webp)
+
+Reproduce with `IC2_SCREENSHOT=new.png IC2_CLASSIC_SCREENSHOT=classic.png node tests/smoke.cjs`.

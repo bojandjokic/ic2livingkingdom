@@ -21,7 +21,7 @@ const server=http.createServer((req,res)=>{
   await page.addInitScript(()=>{localStorage.ironMenuMusic='off';localStorage.ironSound='off';localStorage.ironLanguage='en';});
   await page.goto('http://127.0.0.1:'+server.address().port+'/',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.getElementById('menu')?.style.backgroundImage.includes('blob:'),{},{timeout:30000});
-  await page.waitForFunction(()=>art.naturalWidth>0&&detail.naturalWidth>0&&rural.naturalWidth>0);
+  await page.waitForFunction(()=>art.naturalWidth>0&&detail.naturalWidth>0&&rural.naturalWidth>0&&window.LivingRemastered?.ready());
   await page.locator('#menu button').filter({hasText:/Free play|Slobodna igra/i}).first().click();
   await page.waitForFunction(()=>document.getElementById('menu').hidden===true);
   await page.evaluate(()=>{
@@ -45,6 +45,7 @@ const server=http.createServer((req,res)=>{
   await page.waitForTimeout(350);
   await page.evaluate(()=>{s.world.low=false;});
   await page.waitForTimeout(350);
+  assert.ok(await page.evaluate(()=>LivingRemastered.stats().buildings>0&&LivingRemastered.stats().terrain>0&&LivingRemastered.stats().assets===6), "Remaster actually rendered in browser");
   assert.deepEqual(errors,[],'No uncaught browser errors');
   console.log('PASS: real browser menu, title, farm and market controls, save restore, HD and performance rendering');
   if(process.env.IC2_SCREENSHOT)await page.screenshot({path:process.env.IC2_SCREENSHOT});

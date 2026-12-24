@@ -45,7 +45,8 @@ function showCrownMenu(){if(document.body.classList.contains("film90"))cinema90(
  <path fill="url(#gilt)" stroke="#ffdb88" d="M40 17L59 36L67 14L78 34L90 7L102 34L113 14L121 36L140 17L130 54Q90 45 50 54ZM50 58Q90 49 130 58V64Q90 55 50 64Z"/>
  <path fill="#9d2417" stroke="#ffdc96" stroke-width="2" d="M90 26l6 10-6 9-6-9z"/>
  <g fill="#ffe8a3"><circle cx="40" cy="16" r="3"/><circle cx="140" cy="16" r="3"/><circle cx="90" cy="6" r="4"/><circle cx="67" cy="13" r="2"/><circle cx="113" cy="13" r="2"/></g></svg>
- <h1>Iron <span>Crown</span></h1>
+ <h1>Iron <span>Crown II</span></h1>
+ <p class="valley lk-version">Living Kingdom · Remastered</p>
  
  <nav class="royal">`+(!s.loss&&s.day?B('Nastavi','resume()'):'')+B('Kampanja','book120(5)')+B('Slobodna igra','start(0)')+B('Učitaj igru','start(2)')+`</nav>
  <div class="choices"><span>Veličina mape</span><span>Težina</span></div>`+choicePanel()+'</div><div class="signature">by Bojan Djokic 2026</div><div id="languagePicker" style="position:fixed;right:12px;top:24px;display:flex;gap:4px;z-index:10"><button lang="en" onclick="chooseLanguage(true)">English</button><button lang="sr" onclick="chooseLanguage(false)">Srpski</button></div>'

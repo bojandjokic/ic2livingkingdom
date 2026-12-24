@@ -25,6 +25,7 @@ const localStorage={getItem(k){return this[k]??null},setItem(k,v){this[k]=String
 localStorage.ironMenuMusic='off';localStorage.ironSound='off';
 const document={getElementById:id=>ids.get(id)||null,createElement:element,body:element('body'),documentElement:element('html'),addEventListener(){},createTreeWalker:()=>({nextNode:()=>null}),hidden:false,activeElement:null};
 const fileNames=Array.from({length:13},(_,i)=>'assets/graphics/graphics-'+String(i+2).padStart(2,'0')+(i===7?'.png':'.webp'));
+fileNames.push(...["buildings","nature","terrain","advanced","people","mill"].map(k=>"assets/graphics/remastered-"+k+".webp"));
 let imageIndex=0,loaded=[],onloads=[];
 class Image{constructor(){
  const name=fileNames[imageIndex],image=loaded[imageIndex++];
@@ -38,10 +39,11 @@ sandbox.window=sandbox;sandbox.globalThis=sandbox;
 loaded=await Promise.all(fileNames.map(file=>loadImage(path.join(root,file))));
 vm.createContext(sandbox);
 function run(code){return vm.runInContext(code,sandbox,{timeout:30000});}
-for(const name of ['game','living-kingdom','living-lighting','living-detail','living-visuals']){
+for(const name of ['game','living-kingdom','living-lighting','living-detail','living-visuals','living-remastered-atlas','living-remastered']){
  try{run(fs.readFileSync(path.join(root,'js',name+'.js'),'utf8'));}catch(e){console.error('Loading '+name);throw e;}
 }
 for(const cb of onloads)cb();
+assert.equal(run('LivingRemastered.ready()'),true,'new atlases loaded');
 assert.equal(run('art.naturalWidth'),1254,'base building atlas');
 assert.equal(run('detail.naturalWidth'),1254,'forest atlas');
 assert.equal(run('rural.naturalWidth'),1254,'rural atlas');
@@ -83,11 +85,18 @@ const output=run(`(()=>{
  s.storm=0;sceneStart();frame(performance.now());s.world.low=true;frame(performance.now()+16);s.world.low=false;
  const pixels=LivingVisuals.livestockFrame(2,1,3,false).getContext('2d').getImageData(0,0,168,120).data;
  if(!pixels.some((v,i)=>i%4===3&&v>0))throw Error('Livestock sprite empty');
+ const remaster=LivingRemastered.stats();if(remaster.assets!==6||remaster.terrain<1||remaster.buildings<1||remaster.trees<1)throw Error("New artwork was not actually rendered");
  const day=s.day,resources=s.r.real.slice();
  v=1;for(let day=0;day<6;day++){for(let i=0;i<8;i++)cycles();tick();}v=0;
  if(s.r.real.some(n=>!Number.isFinite(n)||n<0))throw Error('Invalid resource ledger after simulation');
- return {loadedDay:day,finalDay:s.day,people:s.world.people.length,resources:resources.slice(0,8),cache:LivingVisuals.cacheSizes(),pasture:yard(restored).lkPasture};
+ return {loadedDay:day,finalDay:s.day,people:s.world.people.length,resources:resources.slice(0,8),remaster,cache:LivingVisuals.cacheSizes(),pasture:yard(restored).lkPasture};
 })()`);
 console.log('PASS:',JSON.stringify(output));
-if(process.env.IC2_SCREENSHOT)fs.writeFileSync(process.env.IC2_SCREENSHOT,map.toBuffer('image/png'));
+if(process.env.IC2_SCREENSHOT){
+ run(`(()=>{start(0);v=0;s.mapSeed=8713;setup();s.storm=0;s.day=4;clock=0;z=1.45;X=0;Y=25;
+ s.build.push([-2,-1,0,0],[-1,-2,0,0],[1,-1,6,0],[1,0,4,0],[0,1,5,0],[2,0,11,0],[-2,1,17,0],[-1,2,2,0],[1,2,15,0],[2,1,3,0],[0,2,28,0]);
+ yard(s.build.find(b=>b[2]===11)).mode=2;yard(s.build.find(b=>b[2]===3)).p=46;workforce();peopleRoll();season=-1;frame(performance.now());})()`);
+ fs.writeFileSync(process.env.IC2_SCREENSHOT,map.toBuffer('image/png'));
+ if(process.env.IC2_CLASSIC_SCREENSHOT){run("LivingRemastered.setEnabled(false);frame(performance.now())");fs.writeFileSync(process.env.IC2_CLASSIC_SCREENSHOT,map.toBuffer('image/png'));assert.notEqual(fs.readFileSync(process.env.IC2_SCREENSHOT).compare(fs.readFileSync(process.env.IC2_CLASSIC_SCREENSHOT)),0,"Comparison must show real rendering changes");}
+}
 })().catch(error=>{console.error(error);process.exitCode=1;});
