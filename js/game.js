@@ -1,5 +1,5 @@
 
-const $=id=>document.getElementById(id),c=$('map');let g=c.getContext('2d',{alpha:false,willReadFrequently:true});const N=['Kuća','Drvarnica','Kamenolom','Njiva','Vodenica','Pekara','Tržnica','Kasarna','Kula','Zamak',''],cost=[[9,2],[12,0],[15,0],[10,0],[18,6],[14,5],[20,10],[25,15],[12,18],[45,45]],desc=['+5 stanovnika','Udvostručuje proizvodnju drveta · bonus se ne sabira','+2 kamena','11 žita po žetvi · 9 radnih dana','3 žita → 3 brašna','2 brašna → 6 hlebova za 8 dana','Otvara trgovinu','Obuka četa','+3 odbrane','+8 odbrane',''],R=['Drvo','Kamen','Žito','Brašno','Hleb','Zlato'],B=(s,f,a='')=>'<button '+buildAttrs(f,a)+' onclick="'+f+'">'+glyph(s,f)+s+'</button>'
+const $=id=>document.getElementById(id),c=$('map');let g=c.getContext('2d',{alpha:false});const N=['Kuća','Drvarnica','Kamenolom','Njiva','Vodenica','Pekara','Tržnica','Kasarna','Kula','Zamak',''],cost=[[9,2],[12,0],[15,0],[10,0],[18,6],[14,5],[20,10],[25,15],[12,18],[45,45]],desc=['+5 stanovnika','Udvostručuje proizvodnju drveta · bonus se ne sabira','+2 kamena','11 žita po žetvi · 9 radnih dana','3 žita → 3 brašna','2 brašna → 6 hlebova za 8 dana','Otvara trgovinu','Obuka četa','+3 odbrane','+8 odbrane',''],R=['Drvo','Kamen','Žito','Brašno','Hleb','Zlato'],B=(s,f,a='')=>'<button '+buildAttrs(f,a)+' onclick="'+f+'">'+glyph(s,f)+s+'</button>'
 N[4]='Mlin'
 let s,tab=0,sel=-1,v=0,z=1.25,X=0,Y=0,t=0,hover,drag,seed=8,terrain,season=-1,msgTimer
 function rand(){seed=seed*16807%2147483647;return seed/2147483647}
@@ -1537,10 +1537,12 @@ let i=k-8;b[4]=r[i]<2||!r[6]?'Čeka sirovine':''
 if(!b[4]){r[i]-=2;r[6]--;put(b,k==15?(s.learn[2]?4:2):1)}
 }}
 function deposits(){
-if(sel==2)for(let p of tiles)if(p.peak&&valid(p)){diamond('#ffd96388',p.x,p.y,55);g.save();g.fillStyle='#fff';g.font='bold 14px Georgia';g.fillText('◆ '+(s.mod[[p.i,p.j]]??300),p.x-18,p.y+19);g.restore()}
+const occupied=new Set(s.build.map(b=>b[0]+','+b[1]))
+if(sel==2)for(let p of tiles)if(!offMap(p.x,p.y,100)&&p.peak&&valid(p)){diamond('#ffd96388',p.x,p.y,55);g.save();g.fillStyle='#fff';g.font='bold 14px Georgia';g.fillText('◆ '+(s.mod[[p.i,p.j]]??300),p.x-18,p.y+19);g.restore()}
 for(let p of tiles){
+if(offMap(p.x,p.y,100))continue
 if([17,18,19,58,65,67].includes(sel)&&valid(p))diamond('#d2f67770',p.x,p.y,54)
-if(!p.ore||s.build.some(b=>b[0]==p.i&&b[1]==p.j))continue
+if(!p.ore||occupied.has(p.i+','+p.j))continue
 let {x,y}=p,[name,col]=ore[p.ore]
 diamond(sel==p.ore?'#fce777':'#584330aa',x,y,40)
 for(let a=0;a<7;a++){
@@ -4168,7 +4170,7 @@ for(let p of a){
 if((p.home[0]===0&&p.home[1]===0&&houses.length)||!s.build.some(b=>!b[3]&&b[0]==p.home[0]&&b[1]==p.home[1]))p.home=(houses[p.id%houses.length]||s.build[0]).slice(0,2)
 p.job=null}
 for(let b of posts){let c=yard(b),p=a.find(p=>p.id===c.resident&&!p.job&&year()-p.born<65)||a.find(p=>!p.job&&year()-p.born<65)
-if(p){p.job=b.slice(0,3);if(c.resident!==p.id)c.skill=p.skills120?.[b[2]]??p.xp??0;c.resident=p.id}}
+if(p){p.job=b.slice(0,3);if(c.resident!==p.id)c.skill=p.skills120?.[b[2]]??((p.lkCareer?.skills?.[b[2]]||0)*3);c.resident=p.id}}
 return a}
 function registry(){
 let w=s.world,people=peopleRoll()

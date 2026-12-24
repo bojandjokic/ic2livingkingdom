@@ -1,65 +1,68 @@
-/* Living Kingdom: detail pass and occupational learning. */
+/* Living Kingdom: meaningful occupations and one shared experience model.
+   Use the existing 0–999 XP scale, including old saves and relief workers. */
 (function(){
 "use strict";
-const previousFacade=facade,previousMan=drawMan,previousDuty=duty98,previousTick=tick98,previousUI=ui;
-const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
-function hash(n){return ((Math.sin(n*91.73)*43758.5453)%1+1)%1;}
-facade=function(b,night){
- if(g.canvas===c&&!s.world.low&&!b[3]){
- const [x,y]=xy(b),r=b[2]===9?55:26;
- g.save();g.translate(x,y+7);g.scale(1,.38);
- const grad=g.createRadialGradient(0,0,r*.15,0,0,r*1.4);
- grad.addColorStop(0,'rgba(17,22,13,.32)');grad.addColorStop(1,'rgba(17,22,13,0)');
- g.fillStyle=grad;g.fillRect(-r*1.4,-r*1.4,r*2.8,r*2.8);g.restore();
- }
- previousFacade(b,night);
- if(g.canvas!==c||s.world.low||b[3]||z<1.1||![0,5,6,9].includes(b[2]))return;
- const [x,y]=xy(b),r=b[2]===9?38:23;
- g.save();g.lineWidth=.65;
- for(let i=0;i<12;i++){
- const u=x+(hash(i+b[0]*17+b[1]*31)-.5)*r*2;
- const w=y+12+Math.abs(u-x)*.13+hash(i+72)*5;
- g.strokeStyle=i%2?'#c4aa7977':'#302b2177';
- g.beginPath();g.moveTo(u,w);g.lineTo(u+3,w-1.5);g.stroke();
- }g.restore();
-};
-drawMan=function(x,y,k,dir,phase,load,action,stroke,back,bend,heading){
- if(g.canvas===c&&!s.world.low){
- g.save();g.translate(x,y);g.scale(1,.42);
- g.fillStyle='rgba(19,23,17,.22)';g.beginPath();g.ellipse(0,0,8,4,0,0,Math.PI*2);g.fill();g.restore();
- }
- previousMan.apply(this,arguments);
-};
+const baseDuty=duty98,basePut=put,baseUI=ui;
+const workStates=['husbandry','pastureRest','maintenance','cultivate','mill','smith','craft','stock','retail','teach','study','healWork'];
+for(const [i,sr,en] of [
+ [0,'Uzgoj stoke','Tending livestock'],[1,'Odmor pašnjaka','Resting pasture'],
+ [2,'Održavanje','Maintenance'],[3,'Obrada zemlje','Cultivating'],
+ [4,'Mlevenje','Milling'],[5,'Kovanje','Forging'],[6,'Izrada robe','Crafting'],
+ [7,'Skladištenje','Handling stock'],[8,'Trgovina','Trading'],
+ [9,'Podučavanje','Teaching'],[10,'Istraživanje','Studying'],[11,'Lečenje drugih','Treating patients']
+])names98[workStates[i]]=[sr,en];
 duty98=function(b){
- const state=previousDuty(b);
- if(!b||state!=='work')return state;
- if(b[2]===11)return 'husbandry';
- if(b[2]===86)return 'maintenance';
- if(b[2]===3)return 'cultivate';
+ const state=baseDuty(b);
+ if(state!=='work')return state;
+ const k=b[2],y=b[5]||{};
+ if(k===11)return y.lkRest?'pastureRest':y.mode?'husbandry':'cultivate';
+ if(k===86)return 'maintenance';
+ if(k===3)return 'cultivate';
+ if(k===4)return 'mill';
+ if(k===15||k===16)return 'smith';
+ if(k===34)return 'stock';
+ if(k===6||k===80)return 'retail';
+ if(k===71)return 'teach';
+ if(k===35||k===72)return 'study';
+ if(k===70)return 'healWork';
+ if(k>=23&&recipes[k-23])return 'craft';
  return state;
 };
-tick98=function(){
- previousTick();
- const now=s.world.tick98||0;
- for(const p of s.world.people||[]){
- const m=p.mind98;if(!m)continue;
- const lk=p.lkCareer??={skills:{},transitions:0,last:null,days:0};
- if(lk.last!==m.state){lk.transitions++;lk.last=m.state;}
- if((now+p.id)%32!==0||!p.job||m.away||m.health<40)continue;
- const b=s.build.find(b=>cell98(b)===cell98(p.job));
- if(!b||!working(b)||staff98.get(b)!==p)continue;
- const key=String(b[2]);lk.skills[key]=clamp((lk.skills[key]||0)+1,0,100);
- lk.days++;
- }
+function skill(p,k){
+ if(!p)return 0;
+ const x=p.skills120??={};
+ // Migrate existing career from earlier releases without moving XP between jobs.
+ if(x[k]==null&&p.lkCareer?.skills?.[String(k)])x[k]=Math.min(999,Math.round(p.lkCareer.skills[String(k)]*3));
+ if(x[k]==null&&Object.keys(x).length===0&&p.job?.[2]===k&&Number.isFinite(p.xp))x[k]=Math.max(0,Math.min(999,p.xp));
+ return Number.isFinite(x[k])?x[k]:0;
+}
+xp120=function(p,b,y){
+ if(!p||p.mind98?.away||b[4]||yard(b).lkRest&&b[2]===11&&yard(b).mode)return;
+ const k=b[2],xp=skill(p,k),a=p.skills120;
+ const mentor=xp<150&&s.world.people.some(other=>other!==p&&(other.job?.[2]===k||other.cover99?.kind===k)&&other.skills120?.[k]>=300);
+ p.xp=a[k]=Math.min(999,xp+(mentor?2:1));y.skill=p.xp;
+};
+put=function(b,amount){
+ // A relief worker's own knowledge applies to the output completed during their shift.
+ const p=staff98.get(b);
+ if(p&&!p.mind98?.away)yard(b).skill=skill(p,b[2]);
+ return basePut(b,amount);
 };
 ui=function(){
- previousUI();
+ baseUI();
  if(!$('menu').hidden||tab!==7)return;
- const b=s.build[selected],p=b&&staff98.get(b);if(!p)return;
- const lk=p.lkCareer,skill=lk?.skills?.[String(b[2])]||0;
- const el=document.createElement('div');el.className='lk-pasture';
- el.textContent=L('Radno iskustvo: ','Occupational experience: ')+skill+'/100';
- const meter=document.createElement('progress');meter.max=100;meter.value=skill;el.append(meter);
- const hint=document.createElement('small');hint.textContent=L('Promene stanja: ','State transitions: ')+(lk?.transitions||0);el.append(hint);$('panel').append(el);
+ const b=s.build[selected];if(!b||b[3])return;
+ const p=staff98.get(b)||s.world.people?.find(p=>p.id===b[5]?.resident);
+ if(!p)return;
+ const xp=skill(p,b[2]),el=document.createElement('section');el.className='lk-pasture';
+ const title=document.createElement('strong');title.textContent=L('Zanat i iskustvo','Occupation & experience');el.append(title);
+ for(const line of [
+ p.name+' · '+rank120(xp)+' · '+xp+' XP',
+ L('Stanje: ','State: ')+name98(mind98(p).state),
+ L('Bonus proizvodnje: ','Output bonus: ')+(capacity[b[2]]?L('ograničeno nalazištem','limited by deposit'):'+'+[0,10,20,35][grade120(xp)]+'%')
+ ]){const small=document.createElement('small');small.textContent=line;el.append(small);}
+ const meter=document.createElement('progress');meter.max=300;meter.value=Math.min(300,xp);el.append(meter);
+ $('panel').append(el);
 };
+window.LivingCareers=Object.freeze({skill});
 })();
