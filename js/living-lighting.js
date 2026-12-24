@@ -25,10 +25,11 @@ lights=function(a=darkness()){
  for(const b of s.build){
   if(b[3]||!gateLights[b[2]])continue;
   const [x,y]=xy(b);if(offMap(x,y,130))continue;
-  const door=gateLights[b[2]],radius=b[2]===9?48:30;
+  let door=gateLights[b[2]],frame=window.LivingRemastered?.features(b)?.door;const radius=b[2]===9?48:30;
+  if(frame)door=[[frame[0]-4,frame[2]-4],[frame[1]+4,frame[3]-4],door[2]];
   for(let i=0;i<2;i++){
    const [u,w]=door[i];g.globalAlpha=Math.min(1,a*(.75+.12*Math.sin(t*8+x+i)));
-   g.drawImage(glow(radius),x+u-radius,y+w-radius);
+   const [sx,sy]=offset93(b,u,w);g.drawImage(glow(radius),sx-radius,sy-radius);
   }
  }
  g.restore();

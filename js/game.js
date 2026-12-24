@@ -562,7 +562,7 @@ if(b[2]==3){
 let j=s.runs.find(a=>a.kind=="grain"&&a.n==n)
 if(j)routes.push(j.fieldRoute||j.route)
 else {let m=nearestMill(b);if(m)routes.push(lane(b,m))}}
-for(let route of routes)for(let u=1;u<route.length;u++){
+for(let route of routes)if(route&&!route.blocked)for(let u=1;u<route.length;u++){
 let A=route[u-1],D=route[u];let id=A.join()+'|'+D.join()
 if(done.has(id))continue
 done.add(id)
@@ -728,7 +728,8 @@ if(!people.naturalWidth)return
 let n=({3:0,11:0,4:1,5:2,9:3,17:4,22:4,2:5,12:6,13:6,14:6,18:7,15:5,16:5})[k]??1
 g.drawImage(people,(n%4)*256+14,n<4?0:258,228,253,-11,-34,23,26)}
 function chimney(b,p){
- const [x,y]=offset93(b,-19,-57),heat=p>0?.52+.48*Math.min(1,p/7,(32-p)/6):.22
+ const remastered=window.LivingRemastered?.hasBuilding(b),origin=window.LivingRemastered?.smokeAt(b);if(remastered&&!origin)return;
+ const [x,y]=origin||offset93(b,-19,-57),heat=p>0?.52+.48*Math.min(1,p/7,(32-p)/6):.22
  const time=t*1.25+b[0]*.71+b[1]*1.17
  g.save()
  for(let i=0;i<25;i++){
@@ -816,7 +817,7 @@ function advance(){if(blizzard())return;
 let carts=s.runs.filter(r=>r.cart&&r.age<r.len).map(r=>walkingPoint(r.route,r.age/r.len).p)
 
 for(let j of s.runs){
-courierTime(j);j.gateWait=false;let source=s.build[j.n]
+courierTime(j);j.gateWait=false;let source=s.build[j.n];if(j.route?.blocked){j.gateWait=true;continue}
 if(source&&gatesShut()&&s.world.gates&&j.route.some(([x,y])=>s.world.gates[[x/120+y/60,y/60-x/120]])){j.gateWait=true;continue}
 if(!source||source[3]){j.age=2*j.len+3;continue}
 if(j.kind=='grain'&&j.qty&&(!s.build[j.to]||s.build[j.to][3]||!active(s.build[j.to]))){
@@ -1041,8 +1042,9 @@ function stack(b,list){
 let n=b[5]?.stock||0
 if(!n||!(b[2] in output))return
 let [x,y]=dock(b)
-list.push([y+1,()=>{if(b[2]==2){for(let i=0;i<Math.min(n,9);i++)cube(x+i%3*9,y+(i%3)*4-Math.floor(i/3)*9)}
-else for(let i=0;i<Math.min(3,Math.ceil(n/4));i++)loadGoods(b[2]==3?25:freight[output[b[2]]],x+i*7,y-i*4)
+if(window.LivingGoods?.active()){let [u,w]=xy(b),sign=x>u?-1:1;x=u+sign*31;y=w+23;}
+list.push([y+1,()=>{if(b[2]==2){for(let i=0;i<Math.min(n,window.LivingGoods?.active()?3:9);i++)cube(x+i%3*9,y+(i%3)*4-Math.floor(i/3)*9)}
+else for(let i=0;i<Math.min(3,Math.ceil(n/4));i++)loadGoods(b[2]==3?25:freight[output[b[2]]]??40+output[b[2]],x+i*8,y-i*4)
 g.fillStyle='#fff3c6';g.font='bold 10px Georgia';g.textAlign='center';rect('#221709dc',x-9,y+2,18,12);g.fillText(n,x,y+12)}])
 }
 function streetLength(path){
@@ -1087,7 +1089,7 @@ function courierTime(j){
 }
 function messengers(list){
  for(let j of s.runs){
- if(!localRun(j))continue
+ if(!localRun(j)||j.route?.blocked)continue
  courierTime(j)
  let {route,age,len,item,qty,kind,wait}=j
  let still=j.yielding||blizzard()||wait||j.full||j.gateWait
@@ -1111,7 +1113,7 @@ function messengers(list){
  }}
 function logging(b,list){
 if(!b[6])return
-let p=Math.min(31.99,(b[5]?.p||0)+fraction()*walkClock(b)),base=offset93(b,0,12),[x,y]=point(b[6],0,14),path=b[5].wood95?.path||[base,[x-25,y+3]],stand=path.at(-1),side=x>=stand[0]?1:-1,dest=dock(b)
+let p=Math.min(31.99,(b[5]?.p||0)+fraction()*walkClock(b)),base=window.LivingNavigation?dock(b):offset93(b,0,12),[x,y]=point(b[6],0,14),path=b[5].wood95?.path||[base,[x-25,y+3]],stand=path.at(-1),side=x>=stand[0]?1:-1,dest=dock(b)
 let fall=Math.min(1,Math.max(0,(p-12)/3)),chop=p>=7&&p<12
 list.push([y,()=>{
 g.save();g.translate(x,y);oval('#28201675',0,0,12,4);if(p>=12)cutBase()
@@ -1404,6 +1406,7 @@ let [x,y]=pos
   }
   walkers113.push([x,y]);pos=[x,y]
  }
+ if(window.LivingNavigation){pos=LivingNavigation.safeFoot([x,y],currentWorker,k);[x,y]=pos;}
  let p97=actorID(pos,k,pace);if(offMap(x,y))return
 list.push([y+3,()=>{g.save();g.globalAlpha=Math.max(0,Math.min(1,alpha))
 if(!carry&&!job&&pace&&[4,18,43,9].includes(k)&&darkness()>.28)job='torch';townsman(x,y,k,face,pace?(meters==null?pace*(carry?9.8:k==18?9.6:12.5)+k*1.43:strideAngle(meters,k,carry)):null,carry,job||(swing?(k==17?'axe':'sickle'):''),swing,Math.sin(heading)<-.35,bend,heading,(p97?.id??0)%3);personDetail(x,y,k,face,carry,pace,job)
@@ -1417,29 +1420,31 @@ g.restore()}])}
 let lastCycle=0
 function animateJob(b,list){
 let k=b[2],c=b[5]||{p:0,stock:0},p=Math.min(31.99,c.p+(c.p&&v&&!s.battle&&$('menu').hidden?Math.min(v,Math.max(0,performance.now()-lastCycle)/150*v)*(k==5?.5:2/((c.level||1)+1)):0))
-let entrance=door(b),start=offset93(b,-36,20),end=dock(b),mine=k>=12
+let entrance=door(b),end=dock(b),start=window.LivingNavigation?point(b,0,30):offset93(b,-36,20),mine=k>=12
 if(!mine&&!p)return;if(!mine&&p<4&&(p||c.input>0))loadGoods(k==4?25:3,...start)
 
 if(p>=10&&p<21){
 if(k==5)return
-let [x,y]=offset93(b,k==5?-19:k==4?9:12,k==5?-61:k==4?-73:-66)
+if(window.LivingRemastered?.hasBuilding(b)&&!mine)return;
+let [x,y]=window.LivingRemastered?.hasBuilding(b)?door(b):offset93(b,k==5?-19:k==4?9:12,k==5?-61:k==4?-73:-66)
 for(let m=0;m<15;m++){
 let f=((p-10)*.19+m/15)%1
 oval('rgba('+(mine?'69,62,55':'236,230,207')+','+(.52*(1-f)*Math.min(1,p-10,21-p))+')',x+f*21+Math.sin(f*9)*4,y-55*f,3+f*11,4+f*9)}
 return}
 for(let m=0;m<(mine?2:1);m++){
-let q=p<10?mix(start,entrance,(p-4)/6):p<29?mix(entrance,end,(p-21)/8):mix(end,start,(p-29)/6)
+let q=p<10?walkingPoint([start,end,entrance],(p-4)/6).p:p<29?mix(entrance,end,(p-21)/8):mix(end,start,(p-29)/6)
 if(p<4)q=mix(end,start,.5+p/8);if(!p&&!mine)q=point(b,-4,22)
-q[0]-=m*13;q[1]+=m*5
+q[0]-=m*7;q[1]+=m*3
 let src=p<4?end:p<10?start:p<29?entrance:end,dst=p<4?start:p<10?entrance:p<29?end:start
 let dir=Math.atan2(2*(dst[1]-src[1]),dst[0]-src[0])
-actor(list,q,k,p>=4&&p<10&&!mine?(k==4?25:3):p>=21&&p<29?(mine?k:k-1):0,Math.cos(dir)<0?-1:1,p<10?(10-p)/2:(p-21)/2,0,p?1:0,dir,'',0,streetLength([src,[q[0]+m*13,q[1]-m*5]]))
+const render=()=>actor(list,q,k,p>=4&&p<10&&!mine?(k==4?25:3):p>=21&&p<29?(mine?k:k-1):0,Math.cos(dir)<0?-1:1,p<10?(10-p)/2:(p-21)/2,0,p?1:0,dir,'',0,streetLength([src,q]));
+if(window.LivingNavigation)LivingNavigation.withEntry(b,render);else render()
 }}
 function screenDensity(){return s.world?.low?Math.min(window.devicePixelRatio,.68):Math.min(window.devicePixelRatio,2)}
 function frame(now){
 let dt=Number.isFinite(now)?Math.min(.08,Math.max(0,(now-(frame.last??now-16))/1000)):1/60
 frame.last=now;if(!$('menu').hidden){requestAnimationFrame(frame);return}
-sceneStart();framePop=0;framePop=population();t+=v*dt*.54
+sceneStart();window.LivingNavigation?.beginFrame();framePop=0;framePop=population();t+=v*dt*.54
 if(c.width!=Math.round(innerWidth*screenDensity())||c.height!=Math.round(innerHeight*screenDensity())){c.width=Math.round(innerWidth*screenDensity());c.height=Math.round(innerHeight*screenDensity())}
 g.setTransform(screenDensity(),0,0,screenDensity(),0,0);rect('#233733',0,0,innerWidth,innerHeight)
 g.translate(innerWidth*($('menu').hidden?.43:.65)+X,innerHeight*.53+Y);let scale=$('menu').hidden?z:1.52;g.scale(scale,scale)
@@ -1453,13 +1458,13 @@ if(hover&&tool>=3)diamond('#f3ce747a',hover.x,hover.y,58);if(hover&&sel>=0)diamo
 g.save();g.font="italic 15px Georgia";g.fillStyle="#edf9ee";g.textAlign="center";g.fillText(english?"Lake":"Jezero", -120,-300);g.restore()
 let night=darkness(),list=[];roads(list);scenery(list);deposits();border();if(s.wall){list.push([-1,()=>wall(false)],[1,()=>wall(true)]);if(s.wall<129)list.push([35,()=>{for(let m of [-1,1])builder(43*m,25,-m,(s.wall+fraction())*.86+m,m>0?1:0)}])}
 s.build.forEach((b,n)=>{currentWorker=b;let [i,j,k]=b
-if(k===5&&working(b)&&!offMap(xy(b)[0],xy(b)[1],200))list.push([xy(b)[1]+1,()=>chimney(b,b[5]?.p||0)])
+if(!b[3]&&!offMap(...xy(b),200)&&(k===5&&working(b)||window.LivingRemastered?.smokeAt(b)&&(k===0||working(b)&&([15,16,24].includes(k)||b[5]?.p>0))))list.push([xy(b)[1]+20,()=>chimney(b,b[5]?.p||0)])
 if(k===86)repairView114(b,list);if(offMap((i-j)*60,(i+j)*30,165)){
  if((k===18||lumber(b))&&working(b)&&!absent98(b)&&!(s.cool.revolt>s.day)){
  if(k===18)huntingView(b,list);else logging(b,list)
  }
  return
-}if(b[3]==-1){list.push([(i+j)*30,()=>ruins(b)]);return}list.push([(i+j)*30,()=>b[3]?site(b):poseArt93(b,()=>facade(b,night))]);if(!active(b)){stopped(b,list);return}if(b[3])return;if(!k)return;if(shiftAt(b)){stack(b,list);return}if(n&&posts[k]){banner(b,list);return}
+}if(b[3]==-1){list.push([(i+j)*30,()=>ruins(b)]);return}list.push([(i+j)*30+(window.LivingRemastered?.hasBuilding(b)&&!b[3]?12:0),()=>b[3]?site(b):poseArt93(b,()=>facade(b,night))]);if(!active(b)){stopped(b,list);return}if(b[3])return;if(!k)return;if(shiftAt(b)){stack(b,list);return}if(n&&posts[k]){banner(b,list);return}
 stack(b,list);if(s.cool.revolt>s.day||k==3&&fieldPaused115(b)||k==19&&q()==3&&shore({i,j})?.lake||[20,21].includes(k)&&b[4])return;if(k>=23){artisan(b,list);return}if(k==11||k>=18){outside(b,list);return}if(capacity[k]){mineMark(b,list);if(!reserve(b))return}if(k==2)stoneWorker(b,list);else if(k==3)harvesters(b,list);else if(lumber(b))logging(b,list);else if(tasks.includes(k))animateJob(b,list);else worker(b,n,list)})
 currentWorker=null;surveyArt(list);wildlife(list);youngTrees(list);messengers(list);currentWorker=null;walk98(list);worldLife(list,night);birds(list);
 if(s.encounter&&!s.encounter.dragon)raid(list)
@@ -1467,7 +1472,7 @@ visibleForest(list);
 list.sort((a,b)=>a[0]-b[0]).forEach(a=>a[1]())
 lights(night);if(tab===7&&s.build[selected]&&sel<0)heading93(s.build[selected]);if(s.encounter?.dragon)raid();drawMini();if(hover&&sel>=0&&valid(hover)){g.save();g.globalAlpha=.64;let lot=[hover.i,hover.j,sel];lot[20]=pose93;poseArt93(lot,()=>building(lot));g.restore();heading93(lot)}
 if(s.storm){g.setTransform(screenDensity(),0,0,screenDensity(),0,0);rect('#12274055',0,0,innerWidth,innerHeight);for(let i=0;i<(s.world.low?85:350);i++)rect('#ffffff77',(i*293+t*70)%innerWidth,(i*43+t*420)%innerHeight,2,q()==3?3:10)}
-showNeeds97();framePop=0;requestAnimationFrame(frame)}
+showNeeds97();framePop=0;window.LivingNavigation?.finishFrame();requestAnimationFrame(frame)}
 function mountainStone(p){return p.peak&&!p.ore&&!p.vein&&s.mod[[p.i,p.j]]!==0}
 function valid(p){return p&&!wagons113.some(pos=>cell113(pos).join()===p.i+','+p.j)&&(sel!==81||shore(p))&&!s.world.walls[[p.i,p.j]]&&(sel!=48||shore(p))&&(sel<56||sel>=58||tier()==5)&&(sel!=58||!p.vein&&riverAt(p))&&(![65,67].includes(sel)||shore(p))&&(!p.peak||sel==2&&mountainStone(p))&&!p.site&&p.k!='wood'&&p.k!='river'&&owns(p.i,p.j)&&(ore[sel]?p.ore==sel||sel==2&&mountainStone(p):!p.ore)&&(![17,18].includes(sel)||woods(p))&&(sel!=19||shore(p))&&!s.build.some(b=>b[0]==p.i&&b[1]==p.j)}
 function locate(e){let x=(e.clientX-innerWidth*.43-X)/z/120,y=(e.clientY-innerHeight*.53-Y)/z/60;return tiles.find(p=>p.i==Math.round(x+y)&&p.j==Math.round(y-x))}
@@ -2877,8 +2882,8 @@ let outfit=workDress(k)
 let pack=recipe&&phase>4.2&&phase<5.95?40+output[k]:0
 let px=recipe?phase<1.6?18-33*Math.sin(phase*.982):phase<4.2?-15:-15+33*Math.sin((phase-4.2)*.754):22*f
 actor(list,offset93(b,px,17),outfit,pack,side93(b)*(recipe?(phase<1.6?-1:1):Math.cos(phase)>0?1:-1),1,tool?t*10:0,making||recipe&&phase>6.28?0:1,0,tool?'hammer':'',recipe&&phase>5.95?Math.sin((phase-5.95)*9.43)*.72:0,recipe?phase<1.6?18-px:px+15:22+(Math.cos(phase)>0?px:-px))
-if(k==23||k==32){list.push([y+19,()=>{g.save();g.translate(...offset93(b,-26,-13));g.rotate(t*3);for(let i=0;i<7;i++){g.rotate(.897);rect('#77451f',0,-1,13,2);rect('#c2894a',10,-6,2,12)}g.restore() }])}
-if(k==24||k==41)list.push([y+1,()=>{for(let i=0;i<9;i++){let a=(i/9+t*.45)%1;oval('rgba(220,207,185,'+(.4-a*.4)+')',x-12*side93(b)+a*10,y+lift93(b)-67-a*48,3+a*6,4+a*5)}}])
+if((k==23||k==32)&&!window.LivingRemastered?.hasBuilding(b)){list.push([y+19,()=>{g.save();g.translate(...offset93(b,-26,-13));g.rotate(t*3);for(let i=0;i<7;i++){g.rotate(.897);rect('#77451f',0,-1,13,2);rect('#c2894a',10,-6,2,12)}g.restore() }])}
+if((k==24||k==41)&&!window.LivingRemastered?.hasBuilding(b))list.push([y+1,()=>{for(let i=0;i<9;i++){let a=(i/9+t*.45)%1;oval('rgba(220,207,185,'+(.4-a*.4)+')',x-12*side93(b)+a*10,y+lift93(b)-67-a*48,3+a*6,4+a*5)}}])
 if(k==31)list.push([y,()=>{for(let i=0;i<10;i++)oval('#ffcb3e',x+Math.cos(t*4+i*2)*32,y-26+Math.sin(5*t+i*4)*13,1.8,1)}])
 }
 const coachSheet=new Image(),coachParts=[]
@@ -3355,7 +3360,7 @@ for(let m=0;m<(s.build.length>45?1:3);m++){
 let u=x-23+m*21,w=y+19+3*Math.sin(n+m*3.8)
 list.push([w,()=>yardHen(u,w,n,m)])
 }}
-if(b[2]==9)list.push([y+16,()=>{let h=3+11*bridgeLift;for(let i=-6;i<7;i+=3)rect('#342318',x+i+18,y-7,1.6,h)}])
+if(b[2]==9&&!window.LivingRemastered?.hasBuilding(b))list.push([y+16,()=>{let h=3+11*bridgeLift;for(let i=-6;i<7;i+=3)rect('#342318',x+i+18,y-7,1.6,h)}])
 if(b[2]==8&&b[7])actor(list,[x,y-46],18,0,1,1,0,0)
 if(b[2]==34)for(let m=0;m<3;m++)cube(x+16+m*8,y+19)
 })
@@ -3365,7 +3370,8 @@ if(s.caravan>s.day)caravanArt(list)
 const gateLights={7:[[2,4],[25,1],.73],8:[[0,-2],[14,-5],.68],9:[[4,-7],[32,-9],.94],22:[[-11,-4],[11,-4],.72]}
 function facade(b,a){
 if(!b[2]&&s.build.length>45)cachedHouse(b);else building(b);doorstep(b)
-let doorway=gateLights[b[2]]
+let doorway=gateLights[b[2]],frame=window.LivingRemastered?.features(b)?.door;
+if(doorway&&frame)doorway=[[frame[0]-4,frame[2]-4],[frame[1]+4,frame[3]-4],doorway[2]];
 if(b[3]||!doorway)return
 let [x,y]=xy(b)
 for(let i=0;i<2;i++){
@@ -3674,13 +3680,7 @@ if(!a.path){
 let choices=stops.filter(p=>p[0]!=a.from[0]||p[1]!=a.from[1])
 if(!choices.length)continue
 let next=choices[(key+Math.floor(Math.random()*choices.length))%choices.length]
-let road=p=>p[2]==9&&!p[0]&&!p[1]?[point(p,0,17),point(p,0,30)]:lane(s.build[0],p)
-let left=road(a.from),right=road(next),i=0
-if(a.from[2]===9&&!a.from[0]&&!a.from[1])a.path=right
-else if(next===s.build[0])a.path=left.reverse()
-else{
-while(i+1<Math.min(left.length,right.length)-1&&left[i+1].join()==right[i+1].join())i++
-a.path=left.slice(i).reverse().concat(right.slice(i+1))}
+a.path=lane(a.from,next);if(a.path.blocked){a.path=null;a.wait=10;continue}
 a.to=next.slice(0,3);a.len=routeSize(a.path);a.dist=0}
 let before=alongRoad(a.path,a.dist)
 a.dist=Math.min(a.len,a.dist+v*2.45)
@@ -3696,7 +3696,7 @@ let dir=walking?Math.sign(alongRoad(a.path,d+1)[0]-pos[0])||a.dir:a?.dir||1
 yardCat(list,pos[0],pos[1]+3,seed,dir,d,walking)}
 let towPose=null
 function haulCart(list,path,f,bill,stopped=false,reverse=false,turn=0){
- if(!path?.length)return
+ if(!path?.length||path.blocked)return
  const len=streetLength(path),a=walkingPoint(path,f,reverse),r=10/Math.max(1,len)
  let l=walkingPoint(path,f-r).p,b=walkingPoint(path,f+r).p
  let H=Math.atan2(2*(b[1]-l[1]),b[0]-l[0])+Math.PI*(reverse?1:turn*turn*(3-2*turn))
@@ -3746,9 +3746,9 @@ function drawTrolley(x,y,H,d,phase,bill){noteCrew97(x,y)
  block(-25,0,11,8,7,10,'#c78b4b','#66371e','#814723')
  for(let j=0;j<2;j++)block(-25,0,10.7,7.7,10+j*3,12.8+j*3,'#efc182','#9d582b','#753c1c')
  for(let i of [-34,-16])for(let v of [-7.9,7.9])stroke(P(i,v,9),P(i,v,16),1.55,'#493022')
- if(bill?.[0])for(let i=-1;i<=1;i++)block(-25,i*4,12,1.85,16,19,'#d79d52','#79421e','#eac389')
- if(bill?.[1])for(let i of [-1,1]){let h=bill[0]?19:16;block(-25+i*4.6,0,4.3,5,h,h+4,'#ccc5b5','#827f79','#595957')}
- if(bill?.[2])for(let i of [-1,1]){block(-25+i*4.6,0,4.4,5,16,22,'#e4b066','#ac733e','#92562b');stroke(P(-25+i*4.6,-5,22),P(-25+i*4.6,5,22),1.4,'#524137')}
+ if(bill?.[0]){if(!window.LivingGoods?.drawIndex(3,...P(-25,0,17),25))for(let i=-1;i<=1;i++)block(-25,i*4,12,1.85,16,19,'#d79d52','#79421e','#eac389')}
+ if(bill?.[1])for(let i of [-1,1]){let h=bill[0]?19:16;if(!window.LivingGoods?.drawIndex(1,...P(-25+i*4.6,0,h),13))block(-25+i*4.6,0,4.3,5,h,h+4,'#ccc5b5','#827f79','#595957')}
+ if(bill?.[2])for(let i of [-1,1]){if(!window.LivingGoods?.drawIndex(0,...P(-25+i*4.6,0,16),11)){block(-25+i*4.6,0,4.4,5,16,22,'#e4b066','#ac733e','#92562b');stroke(P(-25+i*4.6,-5,22),P(-25+i*4.6,5,22),1.4,'#524137')}}
  wheel(dir)
  if(S>=0)man()
 }
@@ -5908,16 +5908,32 @@ function swing91(b,x,y,[l,r,base,end,height,arch,pair]){
  }
  g.restore()
 }
+// The remastered keep has its own painted arch. Animate the grille inside
+// that opening instead of drawing the classic gate beside the new castle.
+function keepGate91(b,x,y,frame){
+ const [l,r,base,end,height,arch]=frame,w=r-l;
+ g.save();g.translate(x+l,y+base);g.transform(1,(end-base)/w,0,1,0,0);
+ g.beginPath();g.moveTo(0,0);g.lineTo(0,-height);
+ g.bezierCurveTo(0,-height-arch*1.33,w,-height-arch*1.33,w,-height);
+ g.lineTo(w,0);g.closePath();g.clip();
+ const shade=g.createLinearGradient(0,-height-arch,0,0);shade.addColorStop(0,'#1c1916');shade.addColorStop(1,'#44382a');
+ g.fillStyle=shade;g.fillRect(0,-height-arch,w,height+arch);
+ const closed=Math.max(0,Math.min(1,bridgeLift)),bottom=-(height+arch)*(1-closed);
+ g.fillStyle='#242629';const gap=w/5;
+ for(let j=0;j<=5;j++){let u=j*gap;g.fillRect(u-.75,-height-arch,1.5,Math.max(0,bottom+height+arch));g.fillStyle='#86827a';g.fillRect(u-.6,-height-arch,.45,Math.max(0,bottom+height+arch));g.fillStyle='#242629';}
+ for(let z=bottom-3;z>-height-arch;z-=5)g.fillRect(0,z,w,1.2);
+ g.restore();
+}
 function doorstep(b){
  let [x,y]=xy(b),k=b[2],c=b[5]
  if(s.world.low||[3,40,55,59,73,77,82,83,85].includes(k))return
  let frame=entry91(b)
- if(frame&&!b[3])swing91(b,x,y,frame)
- if(k!==0&&k<23&&c?.stock>0&&k!==3){
+ if(frame&&!b[3]){if([9,10].includes(k)&&window.LivingRemastered?.hasBuilding(b))keepGate91(b,x,y,frame);else if(frame.animated!==false)swing91(b,x,y,frame);}
+ if(k!==0&&k<23&&c?.stock>0&&k!==3&&!window.LivingGoods?.active()){
  let u=x-31;oval('#5d3724',u,y+14,4,2);rect('#8f542f',u-4,y+5,8,9);oval('#cb9152',u,y+5,4,2);for(let h of [7,12])rect('#493a30',u-4,y+h,8,1)
  }
  if(c?.wear>28)for(let i=0;i<c.wear/18;i++)limb(x+i*3,y-22+i*2,x+i*3-3,y-17+i*2,1,'#352b22')
- if(c?.stock&&k!==3)for(let i=0;i<Math.min(3,c.stock);i++) {let a=x+25+i*6;rect('#6a4528',a,y+8,6,7);rect('#cea166',a,y+8,6,1);rect('#d8b786',a+2,y+8,1,7)}
+ if(c?.stock&&k!==3&&!window.LivingGoods?.active())for(let i=0;i<Math.min(3,c.stock);i++) {let a=x+25+i*6;rect('#6a4528',a,y+8,6,7);rect('#cea166',a,y+8,6,1);rect('#d8b786',a+2,y+8,1,7)}
  if(c?.skill>=25){
  flag(x+18,y-32,c.skill>=60?'#92431f':'#425879')
  if(c.skill>=60){limb(x+15,y-8,x+39,y-14,3,'#734324');for(let j=0;j<6;j++){let u=x+15+j*4,w=y-8-j;poly(j%2?'#cbb792':'#883424',u,w,u+4,w-1,u+4,w+3,u,w+4)}}

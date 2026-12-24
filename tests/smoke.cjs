@@ -26,6 +26,7 @@ localStorage.ironMenuMusic='off';localStorage.ironSound='off';
 const document={getElementById:id=>ids.get(id)||null,createElement:element,body:element('body'),documentElement:element('html'),addEventListener(){},createTreeWalker:()=>({nextNode:()=>null}),hidden:false,activeElement:null};
 const fileNames=Array.from({length:13},(_,i)=>'assets/graphics/graphics-'+String(i+2).padStart(2,'0')+(i===7?'.png':'.webp'));
 fileNames.push(...["buildings","nature","terrain","advanced","people","mill"].map(k=>"assets/graphics/remastered-"+k+".webp"));
+fileNames.push("assets/graphics/remastered-goods.webp");
 let imageIndex=0,loaded=[],onloads=[];
 class Image{constructor(){
  const name=fileNames[imageIndex],image=loaded[imageIndex++];
@@ -39,7 +40,7 @@ sandbox.window=sandbox;sandbox.globalThis=sandbox;
 loaded=await Promise.all(fileNames.map(file=>loadImage(path.join(root,file))));
 vm.createContext(sandbox);
 function run(code){return vm.runInContext(code,sandbox,{timeout:30000});}
-for(const name of ['game','living-kingdom','living-lighting','living-detail','living-visuals','living-remastered-atlas','living-remastered']){
+for(const name of ['game','living-kingdom','living-lighting','living-detail','living-visuals','living-remastered-atlas','living-remastered','living-navigation','living-goods-atlas','living-goods']){
  try{run(fs.readFileSync(path.join(root,'js',name+'.js'),'utf8'));}catch(e){console.error('Loading '+name);throw e;}
 }
 for(const cb of onloads)cb();
@@ -92,10 +93,62 @@ const output=run(`(()=>{
  return {loadedDay:day,finalDay:s.day,people:s.world.people.length,resources:resources.slice(0,8),remaster,cache:LivingVisuals.cacheSizes(),pasture:yard(restored).lkPasture};
 })()`);
 console.log('PASS:',JSON.stringify(output));
+const nav=run(`(()=>{
+ start(0);v=0;let original=s.build[0];
+ const bakery=[0,1,5,0],house=[1,0,0,0],mill=[1,1,4,0],smith=[2,1,15,0],market=[2,0,6,0],barn=[0,2,11,0],inn=[1,2,37,0],brick=[-1,0,24,0];
+ s.build.push(bakery,house,mill,smith,market,barn,inn,brick);workforce();peopleRoll();LivingNavigation.ensure();
+ let checked=0;
+ for(const a of s.build)for(const b of s.build){
+  const path=lane(a,b);if(path.blocked)throw Error("Unexpected unreachable dense village");
+  if(!LivingNavigation.noCross(path))throw Error("Path crosses building: "+a.slice(0,3)+" to "+b.slice(0,3));
+  const from=dock(a),to=dock(b);
+  if(path[0].join()!==from.join()||path.at(-1).join()!==to.join())throw Error("Route uses wrong frontage");
+  if(JSON.stringify(path)!==JSON.stringify(route98(a,b)))throw Error("Separate pedestrian and freight path");
+  for(let n=0;n<=12;n++){const point=walkingPoint(path,n/12).p;if(!LivingNavigation.noCross([point,point]))throw Error("Walker inside lot");}
+  checked++;
+ }
+ const f=LivingRemastered.features(bakery),vent=LivingRemastered.smokeAt(bakery),center=xy(bakery);
+ if(Math.abs(vent[0]-center[0]-.11*f.width)>.001||Math.abs(vent[1]-center[1]-(19-.82*f.height))>.001)throw Error("Bakery chimney origin incorrect");
+ const oldDoor=LivingNavigation.entry(bakery),oldPad=dock(bakery);bakery[20]=1;LivingNavigation.ensure();
+ const mirrored=LivingRemastered.smokeAt(bakery),newDoor=LivingNavigation.entry(bakery),newPad=dock(bakery);
+ if(Math.abs(mirrored[0]+vent[0]-2*center[0])>.001||Math.abs(newDoor[0]+oldDoor[0]-2*center[0])>.001||Math.abs(newPad[0]+oldPad[0]-2*center[0])>.001)throw Error("Mirrored feature did not follow sprite");
+ bakery[20]=2;LivingNavigation.ensure();
+ if(Math.abs(LivingRemastered.smokeAt(bakery)[1]-vent[1]-6)>.001)throw Error("Rotated chimney height wrong");
+ bakery[20]=0;LivingNavigation.ensure();
+ const centerHouse=xy(house),cleared=LivingNavigation.safeFoot(centerHouse);
+ if(!LivingNavigation.noCross([cleared,cleared]))throw Error("Collision clearance failed");
+ // All exit edges of castle enclosed. Blocked route must not cut through the wall.
+ const walls=s.world.walls,keys=['0,0','1,0','0,1','1,1'];for(let key of keys)walls[key]=4;
+ LivingNavigation.ensure();const closed=lane(original,smith);
+ if(!closed.blocked||closed[0].join()!==closed.at(-1).join()||route98(original,smith)!==null)throw Error("Blocked route must wait");
+ for(let key of keys)delete walls[key];LivingNavigation.ensure();
+ // Old-save shipment contains an obsolete straight line; scene rebuild must reroute it.
+ s.runs.push({n:s.build.indexOf(smith),kind:"ordinary",route:[xy(original),xy(smith)],age:1,len:10,qty:1,item:8,cart:0});
+ sceneStart();if(!LivingNavigation.noCross(s.runs.at(-1).route))throw Error("Old shipment was not rerouted");
+ if(!LivingGoods.ready()||LivingGoods.stats().sprites!==16)throw Error("Goods atlas failed");
+ const before=LivingGoods.stats().drawn;
+ for(const code of [2,3,4,12,14,20,21,22,23,24,25,26,27,28,29,61])loadGoods(code,0,0);
+ showHandLoad(25);cube(0,0);sheaf(0,0);
+ if(LivingGoods.stats().drawn-before<19)throw Error("New goods not used for actual quantities and carried loads");
+ return {routesChecked:checked,goods:LivingGoods.stats(),bakeryChimney:vent,blockedRoute:closed.blocked};
+})()`);
+console.log('PASS navigation, sprite anchors and goods:',JSON.stringify(nav));
+const gateProof=run(`(()=>{
+ start(0);v=0;s.day=1;clock=0;s.encounter=null;s.world.raid=null;s.world.bear=null;
+ const bakery=[2,0,5,0];s.build.push(bakery);s.world.gates={};
+ for(let j=-radius;j<=radius;j++)s.world.walls['1,'+j]=4;
+ s.world.gates['1,0']=true;LivingNavigation.ensure();
+ const path=lane(s.build[0],bakery),gate=xy([1,0]);
+ if(path.blocked||!path.some(p=>p.join()===gate.join())||!LivingNavigation.noCross(path))throw Error("Open gate not navigable");
+ s.world.gates={};LivingNavigation.ensure();
+ if(!lane(s.build[0],bakery).blocked)throw Error("Closed wall bypassed");
+ return "open gate usable, closed wall respected";
+})()`);
+console.log('PASS:',gateProof);
 if(process.env.IC2_SCREENSHOT){
  run(`(()=>{start(0);v=0;s.mapSeed=8713;setup();s.storm=0;s.day=4;clock=0;z=1.45;X=0;Y=25;
  s.build.push([-2,-1,0,0],[-1,-2,0,0],[1,-1,6,0],[1,0,4,0],[0,1,5,0],[2,0,11,0],[-2,1,17,0],[-1,2,2,0],[1,2,15,0],[2,1,3,0],[0,2,28,0]);
- yard(s.build.find(b=>b[2]===11)).mode=2;yard(s.build.find(b=>b[2]===3)).p=46;workforce();peopleRoll();season=-1;frame(performance.now());})()`);
+ yard(s.build.find(b=>b[2]===11)).mode=2;yard(s.build.find(b=>b[2]===3)).p=47;for(let b of s.build)if([2,3,5,11,15,17,28].includes(b[2]))yard(b).stock=10;yard(s.build.find(b=>b[2]===5)).p=15;workforce();peopleRoll();season=-1;frame(performance.now());})()`);
  fs.writeFileSync(process.env.IC2_SCREENSHOT,map.toBuffer('image/png'));
  if(process.env.IC2_CLASSIC_SCREENSHOT){run("LivingRemastered.setEnabled(false);frame(performance.now())");fs.writeFileSync(process.env.IC2_CLASSIC_SCREENSHOT,map.toBuffer('image/png'));assert.notEqual(fs.readFileSync(process.env.IC2_SCREENSHOT).compare(fs.readFileSync(process.env.IC2_CLASSIC_SCREENSHOT)),0,"Comparison must show real rendering changes");}
 }

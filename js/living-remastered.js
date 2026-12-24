@@ -97,6 +97,45 @@ function spec(b){
  if(k===0){const style=residence92(b[0],b[1],b);return ['buildings',style.straw?4:0,e[2]*style.scale,style.side];}
  return [...e,1];
 }
+// Sprite-specific entrances: normalized pixel bounds of the actual painted
+// opening (left/right jamb, left/right sill, height, arch, paired, animated).
+// Shops with open counters, yards and wells have an approach anchor, not a fake door.
+const portals={
+ buildings:[
+  [57,66,90,88,24,0,0,1],[40,49,75,73,24,0,0,1],[19,35,76,81,27,5,0,0],[45,52,89,91,8,0,0,0],
+  [15,23,77,79,15,0,0,0],[39,50,89,90,17,2,0,1],[23,37,91,94,15,0,0,0],[36,45,87,90,12,0,0,0],
+  [35,46,89,91,13,0,0,0],[43,64,87,88,30,0,0,0],[25,35,90,92,15,4,1,1],[30,43,92,93,13,3,1,1],
+  [42,56,81,86,26,4,1,1],[34,46,89,91,16,3,1,0],[36,48,87,89,15,0,0,0],[27,40,86,89,20,4,0,0]
+ ],
+ advanced:[
+  [26,34,88,90,20,0,0,1],[43,54,66,68,23,0,0,0],[26,39,85,89,14,0,0,0],[67,75,83,80,25,0,0,1],
+  [22,34,86,88,14,0,0,0],[26,39,88,92,13,0,0,0],[34,46,90,92,16,0,0,0],[40,53,91,92,16,0,0,0],
+  [33,44,88,91,11,0,0,0],[33,45,89,91,11,0,0,0],[34,45,87,91,11,0,0,0],[37,49,88,91,11,0,0,0],
+  [25,37,88,91,15,0,0,0],[18,26,91,93,19,4,1,1],[25,37,92,94,17,3,0,0],[44,57,94,95,4,0,0,0]
+ ],
+ mill:[[50,69,89,89,17,1,1,1],null,[13,24,82,87,24,0,0,1],null]
+};
+const vents={
+ buildings:{0:[34,4],4:[39,4],6:[61,18],7:[74,5]},
+ advanced:{0:[74,4],4:[60,3],5:[67,3],6:[68,4],7:[68,4],8:[70,3],9:[76,3],10:[80,4],11:[74,4],12:[25,10],14:[69,5]},
+ mill:{2:[27,3]}
+};
+function features(b){
+ const e=spec(b);if(!e)return null;
+ const [key,index,w,flip]=e,r=M[key][index],h=w*r[3]/r[2],p=portals[key]?.[index];
+ const local=(u,v)=>[(u/100-.5)*w*flip,19-(1-v/100)*h];
+ let door=null;
+ if(p){const [l,r,a,d,height,arch,pair,animated]=p,L=local(l,a),R=local(r,d),ordered=flip<0?[R,L]:[L,R];
+  door=[ordered[0][0],ordered[1][0],ordered[0][1],ordered[1][1],height*h/100,arch*h/100,pair];door.animated=!!animated;
+ }
+ const vent=vents[key]?.[index];return {door,vent:vent?local(...vent):null,key,index,width:w,height:h,flip};
+}
+function smokeAt(b){
+ const f=features(b);return f?.vent?offset93(b,...f.vent):null;
+}
+const oldEntry=entry91;
+entry91=function(b){const f=features(b);return f?f.door:oldEntry(b);};
+
 function rotor(key,index,x,y,width,angle){
  const a=g,r=M[key][index],h=width*r[3]/r[2];a.save();a.translate(x,y);a.rotate(angle);sprite(a,key,index,-width/2,-h/2,width,h);a.restore();stats.rotors++;
 }
@@ -186,7 +225,7 @@ animal=function(x,y,type,dir){
  grounded(g,'nature',type===1?12:13,0,2,w);g.restore();stats.livestock++;
 };
 window.LivingRemastered=Object.freeze({
- ready,mode:()=>enabled?'remastered':'classic',
+ ready,features,smokeAt,hasBuilding:b=>!!spec(b),mode:()=>enabled?'remastered':'classic',
  stats:()=>({...stats,assets:loaded.size,mappedBuildings:Object.keys(entries).length}),
  setEnabled(value){enabled=!!value;invalidate();}
 });

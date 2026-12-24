@@ -61,3 +61,24 @@ normal starting resources and construction rules.
 - [Classic rendering](docs/classic-preview.webp)
 
 Reproduce with `IC2_SCREENSHOT=new.png IC2_CLASSIC_SCREENSHOT=classic.png node tests/smoke.cjs`.
+
+## Remastered entrances, paths and cargo
+- Each remastered building sprite has independently calibrated entrance or
+  service-counter coordinates, with the correct mirrored and lifted positions.
+  Open market stalls and workshops no longer acquire invented wooden doors.
+- Smoke starts at the painted chimney rim (bakery, houses, smithy, brickworks
+  and other supported workshops); no legacy emissions from the side of the
+  new sprite. The mill has no chimney. Mine dust originates at its entrance.
+- Deliveries, personal journeys, patrols and forestry approaches use the same
+  plot-boundary network. Open gates/bridges provide explicit passages; closed
+  obstacles cause a waiting route instead of a straight line. Walking positions have
+  a collision safeguard, and old saved shipment paths are recalculated.
+- New original 16-sprite goods atlas renders grain and flour sacks, wheat
+  sheaves, bread, logs, stone, ore, tools, hides, textiles, milk and more.
+  Stockpiles, handheld loads and trolley cargo use the new artwork, with
+  classic fallback for unrepresented specialized goods.
+- The native integration test checks 81 routes through a dense settlement,
+  entrance and chimney transforms, an open gate/closed wall, old shipment
+  rerouting and usage of the new cargo art.
+
+[Actual Canvas preview of the updated test settlement](docs/navigation-and-goods-preview.webp).
