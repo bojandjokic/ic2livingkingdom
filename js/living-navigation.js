@@ -42,13 +42,13 @@ function property(i,j){
  let id=key(i,j),p=terrainMap.get(id),b=occupancy.get(id),wall=s.world.walls?.[id],gate=s.world.gates?.[id];
  return {p,b,barrier:!!wall&&(!gate||gatesShut()),openGate:!!gate&&!gatesShut(),paved:!!s.roads?.[id],water:p?.k==='river'&&!s.roads?.[id],rough:!!(p?.peak||p?.site||p?.ore||p?.k==='wood')&&!b};
 }
-function edge(i,j,u,w){
+function edge(i,j,u,w,nature=false){
  let a,b;
  if(i!==u){let n=Math.max(i,u);a=property(n,j);b=property(n,j+1);}
  else{let n=Math.max(j,w);a=property(i,n);b=property(i+1,n);}
  if(!a.p&&!b.p||a.barrier||b.barrier)return Infinity;
  if((!a.p||a.water)&&(!b.p||b.water))return Infinity;
- if(a.rough&&b.rough&&!a.paved&&!b.paved)return Infinity;
+ if(!nature&&a.rough&&b.rough&&!a.paved&&!b.paved)return Infinity;
  return (a.paved||b.paved)?0.82:(a.rough||b.rough)?1.24:1;
 }
 // Make a closed gate/river return a marked, stationary path; never a direct
@@ -56,12 +56,17 @@ function edge(i,j,u,w){
 function blocked(b){const p=dock(b),path=[p,p.slice()];path.blocked=true;return path;}
 function actual(b){return occupancy.get(key(b[0],b[1]))||b;}
 function clone(path){const a=path.map(p=>p.slice());if(path.blocked)a.blocked=true;return a;}
-function solve(from,to,busy){
+function solve(from,to,busy,nature=false,stand=null){
  const start=actual(from),end=actual(to);
- if(start[0]===end[0]&&start[1]===end[1])return [dock(start),dock(end)];
- const goal=key(end[0],end[1]),id=key(start[0],start[1]),open=[{i:start[0],j:start[1],g:0,f:0,center:false}],best=new Map([[id,0]]);
+ if(!nature&&start[0]===end[0]&&start[1]===end[1])return [dock(start),dock(end)];
+ const goal=(nature?'g:':'')+key(end[0],end[1]),id=key(start[0],start[1]),open=[{i:start[0],j:start[1],g:0,f:0,center:false}],best=new Map([[id,0]]);
  const nodeKey=n=>(n.center?'g:':'')+key(n.i,n.j),nodePoint=n=>n.center?xy([n.i,n.j]):corner(n.i,n.j);
- function passage(i,j){const p=property(i,j);return !p.b&&(p.openGate||p.p?.k==='river'&&p.paved);}
+ function passage(i,j){
+  const p=property(i,j);
+  if(!nature)return !p.b&&(p.openGate||p.p?.k==='river'&&p.paved);
+  return !!p.p&&!solid(p.b)&&!p.barrier&&!p.water&&!p.p.peak;
+ }
+ if(nature&&!passage(end[0],end[1]))return blocked(start);
  let found=null;
  while(open.length){
   let n=0;for(let a=1;a<open.length;a++)if(open[a].f<open[n].f)n=a;
@@ -70,9 +75,10 @@ function solve(from,to,busy){
   if(cid===goal){found=cur;break;}
   const candidates=[];
   if(cur.center){
+   if(nature)for(const [i,j] of [[cur.i+1,cur.j],[cur.i,cur.j+1],[cur.i-1,cur.j],[cur.i,cur.j-1]])if(passage(i,j))candidates.push({i,j,center:true,weight:.85});
    for(const i of [cur.i-1,cur.i])for(const j of [cur.j-1,cur.j])candidates.push({i,j,center:false,weight:.58});
   }else{
-   for(const [i,j] of [[cur.i+1,cur.j],[cur.i,cur.j+1],[cur.i-1,cur.j],[cur.i,cur.j-1]])candidates.push({i,j,center:false,weight:edge(cur.i,cur.j,i,j)});
+   for(const [i,j] of [[cur.i+1,cur.j],[cur.i,cur.j+1],[cur.i-1,cur.j],[cur.i,cur.j-1]])candidates.push({i,j,center:false,weight:edge(cur.i,cur.j,i,j,nature)});
    // Explicit center connectors keep open gates and player-built bridges usable.
    for(const i of [cur.i,cur.i+1])for(const j of [cur.j,cur.j+1])if(passage(i,j))candidates.push({i,j,center:true,weight:.58});
   }
@@ -88,8 +94,9 @@ function solve(from,to,busy){
  }
  if(!found)return blocked(start);
  let path=[];for(let n=found;n;n=n.prev)path.unshift(nodePoint(n));
- path.unshift(dock(start));path.push(dock(end));
+ path.unshift(dock(start));path.push(nature?(stand||xy(end)):dock(end));
  const clean=path.filter((p,i)=>!i||p[0]!==path[i-1][0]||p[1]!==path[i-1][1]);
+ if(nature&&!noCross(clean))return blocked(start);
  return clean.length>1?clean:[clean[0],clean[0].slice()];
 }
 function shared(from,to,busy){
@@ -99,6 +106,13 @@ function shared(from,to,busy){
  if(busy)return solve(from,to,busy);
  if(!cache.has(id)){if(cache.size>=4096)cache.delete(cache.keys().next().value);cache.set(id,solve(from,to));}
  return clone(cache.get(id));
+}
+// Forest expeditions are temporary walks, not infrastructure. Ground centres
+// are available only to these jobs; other residents keep the village lanes.
+function forestPath(from,target,stand){
+ if(!rendering||source!==s)ensure();
+ if(!target||!Array.isArray(stand)||cell(stand).join()!==target.slice(0,2).join())return blocked(from);
+ return solve(from,target,null,true,stand);
 }
 lane=shared;findRoad=shared;directLane=shared;
 route98=function(from,to){const path=shared(from,to);return path.blocked?null:path;};
@@ -146,23 +160,43 @@ function safeFoot(pos,worker=null,kind=null){
  return [pos[0]+sx*extra,pos[1]+sy*extra/2];
 }
 function withEntry(b,fn){const prev=entered;entered=b;try{return fn();}finally{entered=prev;}}
+function natureTrip(p,trip){
+ if(trip.lkNature||trip.dog)return true;
+ // Recover retreat markers from saves made before nature paths were separated.
+ const job=p.job,b=job&&occupancy.get(key(job[0],job[1]));
+ return !!b&&[1,17,18].includes(b[2])&&['forest','cut','fall','log','track','aim','fetch'].includes(p.mind98?.paused)&&
+  (trip.path[0].join()===trip.path.at(-1).join()||trip.reason==='safe'&&trip.path.at(-1).join()===dock(b).join());
+}
 function repath(){
  if(!repathPending)return;repathPending=false;
  for(let j of s.runs||[]){const path=pathForRun(j);if(path)j.route=path;}
  for(const b of s.build){
   if(b[12]?.path)b[12].path=shared(s.build[0],b);
   if(b[15]?.path){const a=b[15],path=shared(a.from||b,a.to||b);if(path.blocked){a.path=null;a.dist=0;}else{a.dist=Math.min(routeSize(path),a.dist*routeSize(path)/Math.max(1,a.len));a.path=path;a.len=routeSize(path);}}
-  // Reconnect forest work to the actual apron; its off-road trail remains
-  // a valid job-specific route once outside the village.
+  // Recalculate nature routes on construction, gate changes and old saves.
+  // An obstructed destination is abandoned rather than walked through.
   for(const name of ['wood95','tour95']){
-   const trip=b[5]?.[name];if(!trip?.path?.length)continue;
-   const end=trip.path.at(-1);
-   const route=shared(b,trip.target||cell(end));
-   if(!route.blocked){route.push(end);trip.path=route;trip.len=streetLength(route);}
+   const c=b[5],trip=c?.[name];if(!trip?.path?.length)continue;
+   const end=trip.path.at(-1),route=forestPath(b,trip.target||cell(end),end);
+   if(route.blocked){
+    if(name==='wood95'){
+     if(b[6]&&c.p<16&&s.forest[b[6].join()]===0){delete s.forest[b[6].join()];season=-1;}
+     b[6]=null;
+    }else{c.prey=null;delete c.track;}
+    delete c[name];c.p=0;continue;
+   }
+   const length=streetLength(route);
+   if(name==='tour95'&&trip.out&&trip.home){
+    const out=Math.max(12,Math.ceil(length/4)),home=Math.max(12,Math.ceil(length/3.5));
+    c.p=Math.floor(c.p<trip.out?c.p*out/trip.out:c.p<trip.out+16?out+c.p-trip.out:out+16+(c.p-trip.out-16)*home/trip.home);
+    trip.out=out;trip.home=home;
+   }
+   trip.path=route;trip.len=length;trip.lkNature=true;
   }
  }
  for(const p of s.world.people||[]){
   const m=p.mind98,trip=m?.trip;if(!trip?.path?.length||trip.path.length===2&&streetLength(trip.path)<1)continue;
+  if(natureTrip(p,trip)){trip.lkNature=true;if(!noCross(trip.path))resume98(m);continue;}
   let a=trip.lkFrom&&occupancy.get(key(...trip.lkFrom))||nearBuilding(trip.path[0]);
   let b=trip.lkTo&&occupancy.get(key(...trip.lkTo))||nearBuilding(trip.path.at(-1));
   if(a&&b&&a!==b){
@@ -174,16 +208,22 @@ function repath(){
   }else if(!noCross(trip.path))resume98(m);
  }
 }
-pause98=function(m,reason,path,stay,now,dog){
+pause98=function(m,reason,path,stay,now,dog,nature=false){
  old.pause(m,reason,path,stay,now,dog);
+ if(nature){if(m.trip)m.trip.lkNature=true;return;}
  if(m.trip&&path.length>1){const a=nearBuilding(path[0]),b=nearBuilding(path.at(-1));if(a&&b&&a!==b){m.trip.lkFrom=a.slice(0,2);m.trip.lkTo=b.slice(0,2);}}
 };
-expedition95=function(b,hunt){const trip=old.expedition(b,hunt);if(!trip)return null;const path=shared(b,trip.target);if(!path.blocked){path.push(trip.path.at(-1));trip.path=path;trip.len=streetLength(path);return trip;}return null;};
+expedition95=function(b,hunt){
+ const trip=old.expedition(b,hunt);if(!trip)return null;
+ const path=forestPath(b,trip.target,trip.path.at(-1));
+ if(path.blocked)return null;
+ trip.path=path;trip.len=streetLength(path);trip.lkNature=true;return trip;
+};
 function trailPaths(){
  let paths=[];
  for(const j of s.runs||[]){paths.push(j.route);if(j.fieldRoute)paths.push(j.fieldRoute);}
- for(const b of s.build){paths.push(b[12]?.path,b[5]?.tour95?.path,b[5]?.wood95?.path);}
- for(const p of s.world.people||[])paths.push(p.mind98?.trip?.path);
+ for(const b of s.build){paths.push(b[12]?.path);}
+ for(const p of s.world.people||[]){const trip=p.mind98?.trip;if(trip?.path?.length&&!natureTrip(p,trip))paths.push(trip.path);}
  if(s.surveyor?.route)paths.push(s.surveyor.route);
  if(s.world.visit113?.path)paths.push(s.world.visit113.path);
  for(const trip of s.world.cabinet?.trips||[])if(trip.path)paths.push(trip.path);
@@ -206,5 +246,5 @@ function paintTrails(){
 roads=function(list){ensure();old.roads(list);paintTrails();};
 sceneStart=function(){ensure();repath();old.scene();};
 tick98=function(){ensure();repath();old.tick();};
-window.LivingNavigation=Object.freeze({beginFrame:()=>{rendering=true;},finishFrame:()=>{rendering=false;},path:shared,ensure,clear:()=>{signature='';ensure();},safeFoot,withEntry,noCross,entry:b=>door(b),apron:b=>dock(b),stats:()=>({routes:cache.size,plots:occupancy.size})});
+window.LivingNavigation=Object.freeze({beginFrame:()=>{rendering=true;},finishFrame:()=>{rendering=false;},path:shared,forestPath,paintedPaths:()=>trailPaths().map(clone),ensure,clear:()=>{signature='';ensure();},safeFoot,withEntry,noCross,entry:b=>door(b),apron:b=>dock(b),stats:()=>({routes:cache.size,plots:occupancy.size})});
 })();

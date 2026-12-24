@@ -69,7 +69,7 @@ Reproduce with `IC2_SCREENSHOT=new.png IC2_CLASSIC_SCREENSHOT=classic.png node t
 - Smoke starts at the painted chimney rim (bakery, houses, smithy, brickworks
   and other supported workshops); no legacy emissions from the side of the
   new sprite. The mill has no chimney. Mine dust originates at its entrance.
-- Deliveries, personal journeys, patrols and forestry approaches use the same
+- Deliveries, personal journeys and patrols use the same
   plot-boundary network. Open gates/bridges provide explicit passages; closed
   obstacles cause a waiting route instead of a straight line. Walking positions have
   a collision safeguard, and old saved shipment paths are recalculated.
@@ -82,3 +82,15 @@ Reproduce with `IC2_SCREENSHOT=new.png IC2_CLASSIC_SCREENSHOT=classic.png node t
   rerouting and usage of the new cargo art.
 
 [Actual Canvas preview of the updated test settlement](docs/navigation-and-goods-preview.webp).
+
+## Forest workers and bakery smoke
+- Woodcutters and hunters independently navigate unoccupied natural ground.
+  Their temporary expedition and retreat routes no longer paint any roads;
+  settlement logistics still use the shared road network. New construction,
+  closed gates and blocked destinations trigger safe route recalculation.
+- The hunter's dog follows the safe route instead of an offset through buildings.
+- The bakery has a dedicated smoke-free original sprite with a visible chimney
+  opening. The compact animated plume originates at that opening during work
+  only, and follows the mirrored building transform.
+- Regression tests exercise off-road walking, collision clearance, absence of
+  generated roads and blocked forest destinations, plus smoke-free bakery art.

@@ -616,7 +616,7 @@ function expedition95(b,hunt){
  if(hunt)s.gameAnimals.forEach((a,i)=>{if(!a.rest&&!busy.has(i))animals.set([a.x,a.y-19].join(),i)})
  for(let p of tiles){
  let id=[p.i,p.j].join()
- if(!block.has(id)&&!p.peak&&(p.k!=='river'||s.roads?.[id])&&(!w.walls?.[id]||w.gates?.[id]))land.set(id,p)
+ if(!block.has(id)&&!p.peak&&(p.k!=='river'||s.roads?.[id])&&(!w.walls?.[id]||w.gates?.[id]&&!gatesShut()))land.set(id,p)
  }
  let root={i:b[0],j:b[1],n:0},queue=[root],seen=new Set([b.slice(0,2).join()]),pool=[]
  for(let a of queue)for(let [i,j] of [[a.i+1,a.j],[a.i,a.j+1],[a.i-1,a.j],[a.i,a.j-1]]){
@@ -729,14 +729,17 @@ let n=({3:0,11:0,4:1,5:2,9:3,17:4,22:4,2:5,12:6,13:6,14:6,18:7,15:5,16:5})[k]??1
 g.drawImage(people,(n%4)*256+14,n<4?0:258,228,253,-11,-34,23,26)}
 function chimney(b,p){
  const remastered=window.LivingRemastered?.hasBuilding(b),origin=window.LivingRemastered?.smokeAt(b);if(remastered&&!origin)return;
- const [x,y]=origin||offset93(b,-19,-57),heat=p>0?.52+.48*Math.min(1,p/7,(32-p)/6):.22
- const time=t*1.25+b[0]*.71+b[1]*1.17
+ const bakery=remastered&&b[2]===5;
+ if(bakery&&p<=0)return;
+ const [x,y]=origin||offset93(b,-19,-57),heat=p>0?.52+.48*Math.max(0,Math.min(1,p/7,(32-p)/6)):.22
+ const time=t*1.25+b[0]*.71+b[1]*1.17,particles=bakery?15:25;
  g.save()
- for(let i=0;i<25;i++){
-  let f=((time*.55+i/25)%1+1)%1,r=1.9+f*(8+heat*6)
-  let u=x+f*f*(18+9*Math.sin(time*.7))*(s.storm?1.7:1)+Math.sin(time*3-f*10)*f*5
-  let v=y-f*(46+34*heat)+f*Math.cos(i*5)*3
-  g.globalAlpha=heat*.38*(1-f)**1.6
+ for(let i=0;i<particles;i++){
+  let f=((time*.55+i/particles)%1+1)%1,r=bakery?1.1+f*4.7:1.9+f*(8+heat*6)
+  let drift=bakery?5+3*Math.sin(time*.7):18+9*Math.sin(time*.7)
+  let u=x+f*f*drift*(s.storm?1.7:1)+Math.sin(time*3-f*10)*f*f*(bakery?2:5)
+  let v=y-f*(bakery?26+heat*13:46+34*heat)+f*Math.cos(i*5)*(bakery?1:3)
+  g.globalAlpha=heat*(bakery?.52:.38)*(1-f)**1.6
   const fog=g.createRadialGradient(u,v,0,u,v,r*1.45)
   fog.addColorStop(0,'#ede5d6');fog.addColorStop(.58,'#cdc7bdac');fog.addColorStop(1,'#857f7700')
   oval(fog,u,v,r*1.45,r*1.45)
@@ -1112,8 +1115,8 @@ function messengers(list){
  forced98=null
  }}
 function logging(b,list){
-if(!b[6])return
-let p=Math.min(31.99,(b[5]?.p||0)+fraction()*walkClock(b)),base=window.LivingNavigation?dock(b):offset93(b,0,12),[x,y]=point(b[6],0,14),path=b[5].wood95?.path||[base,[x-25,y+3]],stand=path.at(-1),side=x>=stand[0]?1:-1,dest=dock(b)
+if(!b[6]||!b[5]?.wood95?.path?.length)return
+let p=Math.min(31.99,(b[5]?.p||0)+fraction()*walkClock(b)),base=window.LivingNavigation?dock(b):offset93(b,0,12),[x,y]=point(b[6],0,14),path=b[5].wood95.path,stand=path.at(-1),side=x>=stand[0]?1:-1,dest=dock(b)
 let fall=Math.min(1,Math.max(0,(p-12)/3)),chop=p>=7&&p<12
 list.push([y,()=>{
 g.save();g.translate(x,y);oval('#28201675',0,0,12,4);if(p>=12)cutBase()
@@ -2049,13 +2052,14 @@ function huntingView(b,list){
  limb(u1,w-6,u1+5*dir,w-16,1.7,'#b68b4d');limb(u1+5*dir,w-16,u1,w-26,1.7,'#b68b4d');limb(u1,w-26,u1,w-6,.7,'#e4d2a4')
  if(p>=33){let tail=mix([u1,w-16],[hit[0],hit[1]-10],(p-33)/3);limb(...tail,tail[0]+dir*8,tail[1],1,'#ffebbc')}
  }])
- let trail=path.map(([x,y],i)=>i&&i<path.length-1?[x+6,y+6]:[x,y])
- trail[0]=point(b,24,19)
- if(returning&&a)trail[trail.length-1]=hit
- let sniff=c.dog98?.state==='sniff'&&u<0
- let dog=walking?walkingPoint(trail,f,returning):walkingPoint(a?[stand,flank,behind,hit]:[stand,flank,center,stand],u/16)
+ // Follow the same safe route with a short distance lag; lateral offsets
+ // could otherwise place the dog inside a neighbouring building.
+ let lag=8/Math.max(8,streetLength(path)),sniff=c.dog98?.state==='sniff'&&u<0
+ let dog=walking?walkingPoint(path,Math.max(0,Math.min(1,f+(returning?lag:-lag))),returning):walkingPoint(a?[stand,flank,behind,hit]:[stand,flank,center,stand],u/16)
+
  if(sniff){let v=Math.max(0,1+u/6);dog.p[0]+=3*Math.sin(v*Math.PI*2);dog.p[1]+=3*Math.sin(v*Math.PI)}
 
+ if(window.LivingNavigation)dog.p=LivingNavigation.safeFoot(dog.p);
  list.push([dog.p[1]+1,()=>hound(...dog.p,dog.face,2*Math.PI*dog.d/(walking?16:28),!!a&&returning,!walking)])
 }
 
@@ -4312,12 +4316,12 @@ function step98(p,b,m,now,home,emergency){
  let at=walkingPoint(tour.path,f),path=[at.p],left=at.d
  for(let i=1;i<tour.path.length;i++){let d=streetLength(tour.path.slice(i-1,i+1));if(left<=d)break;path.push(tour.path[i]);left-=d}
  path.splice(1,path.length-1,...path.slice(1).reverse());path.push(tour.path[0])
- pause98(m,'safe',path,6,now,k===18);return
+ pause98(m,'safe',path,6,now,k===18,true);return
  }
  let f=k===18?Math.min(n/tour.out,1-(n-tour.out-16)/tour.home):Math.min(n/7,1-(n-16)/6)
  if(f>.02&&f<.99&&!m.grace&&(m.fatigue>85||m.hunger>78&&food()>0||m.thirst>82)){
  let a=walkingPoint(tour.path,f),reason=m.hunger>78&&food()>0?'meal':m.thirst>82?'drink':'rest'
- pause98(m,reason,[a.p,a.p],reason==='rest'?23:9,now,k===18)
+ pause98(m,reason,[a.p,a.p],reason==='rest'?23:9,now,k===18,true)
  m.trip.cargo=n>16&&k!==18?24:k===18&&n>tour.out+16&&c.prey!=null?29:0
 
  }

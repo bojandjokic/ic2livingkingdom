@@ -45,7 +45,7 @@ const server=http.createServer((req,res)=>{
   await page.waitForTimeout(350);
   await page.evaluate(()=>{s.world.low=false;});
   await page.waitForTimeout(350);
-  assert.ok(await page.evaluate(()=>LivingRemastered.stats().buildings>0&&LivingRemastered.stats().terrain>0&&LivingRemastered.stats().assets===6), "Remaster actually rendered in browser");
+  assert.ok(await page.evaluate(()=>LivingRemastered.stats().buildings>0&&LivingRemastered.stats().terrain>0&&LivingRemastered.stats().assets===7), "Remaster actually rendered in browser");
   assert.ok(await page.evaluate(()=>{const a=s.build[0],b=s.build.find(b=>b[2]===11);const path=lane(a,b);return !path.blocked&&LivingNavigation.noCross(path)&&JSON.stringify(path)===JSON.stringify(route98(a,b))&&LivingGoods.stats().sprites===16;}),"Shared safe route and goods atlas in browser");
   assert.deepEqual(errors,[],'No uncaught browser errors');
   console.log('PASS: real browser menu, title, farm and market controls, save restore, HD and performance rendering');

@@ -25,7 +25,7 @@ const localStorage={getItem(k){return this[k]??null},setItem(k,v){this[k]=String
 localStorage.ironMenuMusic='off';localStorage.ironSound='off';
 const document={getElementById:id=>ids.get(id)||null,createElement:element,body:element('body'),documentElement:element('html'),addEventListener(){},createTreeWalker:()=>({nextNode:()=>null}),hidden:false,activeElement:null};
 const fileNames=Array.from({length:13},(_,i)=>'assets/graphics/graphics-'+String(i+2).padStart(2,'0')+(i===7?'.png':'.webp'));
-fileNames.push(...["buildings","nature","terrain","advanced","people","mill"].map(k=>"assets/graphics/remastered-"+k+".webp"));
+fileNames.push(...["buildings","nature","terrain","advanced","people","mill","bakery"].map(k=>"assets/graphics/remastered-"+k+".webp"));
 fileNames.push("assets/graphics/remastered-goods.webp");
 let imageIndex=0,loaded=[],onloads=[];
 class Image{constructor(){
@@ -86,13 +86,18 @@ const output=run(`(()=>{
  s.storm=0;sceneStart();frame(performance.now());s.world.low=true;frame(performance.now()+16);s.world.low=false;
  const pixels=LivingVisuals.livestockFrame(2,1,3,false).getContext('2d').getImageData(0,0,168,120).data;
  if(!pixels.some((v,i)=>i%4===3&&v>0))throw Error('Livestock sprite empty');
- const remaster=LivingRemastered.stats();if(remaster.assets!==6||remaster.terrain<1||remaster.buildings<1||remaster.trees<1)throw Error("New artwork was not actually rendered");
+ const remaster=LivingRemastered.stats();if(remaster.assets!==7||remaster.terrain<1||remaster.buildings<1||remaster.trees<1)throw Error("New artwork was not actually rendered");
  const day=s.day,resources=s.r.real.slice();
  v=1;for(let day=0;day<6;day++){for(let i=0;i<8;i++)cycles();tick();}v=0;
  if(s.r.real.some(n=>!Number.isFinite(n)||n<0))throw Error('Invalid resource ledger after simulation');
  return {loadedDay:day,finalDay:s.day,people:s.world.people.length,resources:resources.slice(0,8),remaster,cache:LivingVisuals.cacheSizes(),pasture:yard(restored).lkPasture};
 })()`);
 console.log('PASS:',JSON.stringify(output));
+const bakeryArt=loaded[fileNames.indexOf("assets/graphics/remastered-bakery.webp")];
+const bakeryCanvas=createCanvas(bakeryArt.width,bakeryArt.height),bakeryCtx=bakeryCanvas.getContext('2d');
+bakeryCtx.drawImage(bakeryArt,0,0);
+const aboveChimney=bakeryCtx.getImageData(0,0,285,40).data;
+assert.ok(!aboveChimney.some((v,i)=>i%4===3&&v>0),"Static smoke still present above chimney");
 const nav=run(`(()=>{
  start(0);v=0;let original=s.build[0];
  const bakery=[0,1,5,0],house=[1,0,0,0],mill=[1,1,4,0],smith=[2,1,15,0],market=[2,0,6,0],barn=[0,2,11,0],inn=[1,2,37,0],brick=[-1,0,24,0];
@@ -108,7 +113,16 @@ const nav=run(`(()=>{
   checked++;
  }
  const f=LivingRemastered.features(bakery),vent=LivingRemastered.smokeAt(bakery),center=xy(bakery);
- if(Math.abs(vent[0]-center[0]-.11*f.width)>.001||Math.abs(vent[1]-center[1]-(19-.82*f.height))>.001)throw Error("Bakery chimney origin incorrect");
+ if(Math.abs(vent[0]-center[0]-.105*f.width)>.001||Math.abs(vent[1]-center[1]-(19-.817*f.height))>.001)throw Error("Bakery chimney origin incorrect");
+ // The bakery atlas has no static smoke; the emitter stays idle at p=0
+ // and produces an active stream in the pixels immediately over the rim.
+ g.save();g.setTransform(1,0,0,1,300,300);g.clearRect(-300,-300,1280,800);
+ chimney(bakery,0);
+ const sx=Math.round(300+vent[0])-7,sy=Math.round(300+vent[1])-42;
+ if(g.getImageData(sx,sy,15,45).data.some((v,i)=>i%4===3&&v>0))throw Error("Idle bakery emits smoke");
+ chimney(bakery,15);
+ if(!g.getImageData(sx,sy,15,45).data.some((v,i)=>i%4===3&&v>0))throw Error("Working bakery has no chimney smoke");
+ g.restore();
  const oldDoor=LivingNavigation.entry(bakery),oldPad=dock(bakery);bakery[20]=1;LivingNavigation.ensure();
  const mirrored=LivingRemastered.smokeAt(bakery),newDoor=LivingNavigation.entry(bakery),newPad=dock(bakery);
  if(Math.abs(mirrored[0]+vent[0]-2*center[0])>.001||Math.abs(newDoor[0]+oldDoor[0]-2*center[0])>.001||Math.abs(newPad[0]+oldPad[0]-2*center[0])>.001)throw Error("Mirrored feature did not follow sprite");
@@ -145,6 +159,38 @@ const gateProof=run(`(()=>{
  return "open gate usable, closed wall respected";
 })()`);
 console.log('PASS:',gateProof);
+const forest=run(`(()=>{
+ start(0);v=0;s.day=1;clock=0;s.encounter=null;s.world.raid=null;s.world.bear=null;
+ // Isolated forest past a dense cluster, with no manually laid roads.
+ s.roads={};s.world.walls={};s.world.gates={};s.forest={};s.gameAnimals=[];
+ const lumberjack=[0,1,1,0],hunter=[1,0,18,0],obstacles=[[1,1,0,0],[2,0,5,0],[2,1,4,0]];
+ s.build.push(lumberjack,hunter,...obstacles);
+ const targets=[[4,0],[4,1],[4,2]];
+ for(const p of tiles){p.peak=false;p.k=targets.some(a=>a[0]===p.i&&a[1]===p.j)?"wood":"grass";}
+ LivingNavigation.clear();
+ const before=JSON.stringify(LivingNavigation.paintedPaths()),roads=JSON.stringify(s.roads);
+ assignTree(lumberjack);hunting(hunter);
+ const tree=yard(lumberjack).wood95,game=yard(hunter).tour95;
+ for(const [b,trip] of [[lumberjack,tree],[hunter,game]]){
+  if(!trip?.lkNature||!LivingNavigation.noCross(trip.path))throw Error("Forest worker route missing or crosses building");
+  if(!trip.path.slice(1,-1).some(p=>tiles.some(t=>t.k==='grass'&&p.join()===xy([t.i,t.j]).join())))throw Error("Forest worker not using off-road ground");
+  if(trip.path[0].join()!==dock(b).join())throw Error("Wrong forest expedition start");
+  for(let n=0;n<=60;n++){const point=walkingPoint(trip.path,n/60).p;if(!LivingNavigation.noCross([point,point]))throw Error("Forest worker inside building");}
+ }
+ if(JSON.stringify(LivingNavigation.paintedPaths())!==before||JSON.stringify(s.roads)!==roads)throw Error("Forest trip creates a road");
+ // A personal emergency retreat must also remain invisible as a road.
+ const m={state:'forest'};(s.world.people??=[]).push({mind98:m});
+ pause98(m,'safe',tree.path,6,0,false,true);
+ if(JSON.stringify(LivingNavigation.paintedPaths())!==before)throw Error("Forest retreat creates a road");
+ s.world.people.pop();
+ // A newly constructed building over the tree prevents entry and resets the trip.
+ const target=tree.target.slice();s.build.push([...target,0,0]);
+ sceneStart();
+ if(yard(lumberjack).wood95||lumberjack[6])throw Error("Obstructed forest destination not released");
+ if(yard(hunter).tour95&&!LivingNavigation.noCross(yard(hunter).tour95.path))throw Error("Hunter not rerouted after construction");
+ return {woodPoints:tree.path.length,hunterPoints:game.path.length,roadUnchanged:true,blockedTargetReleased:true};
+})()`);
+console.log('PASS forest expeditions:',JSON.stringify(forest));
 if(process.env.IC2_SCREENSHOT){
  run(`(()=>{start(0);v=0;s.mapSeed=8713;setup();s.storm=0;s.day=4;clock=0;z=1.45;X=0;Y=25;
  s.build.push([-2,-1,0,0],[-1,-2,0,0],[1,-1,6,0],[1,0,4,0],[0,1,5,0],[2,0,11,0],[-2,1,17,0],[-1,2,2,0],[1,2,15,0],[2,1,3,0],[0,2,28,0]);

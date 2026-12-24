@@ -8,7 +8,7 @@ const images={},loaded=new Set(),stats={terrain:0,buildings:0,people:0,livestock
 const classic={land,building,buildingIcon,drawMan,animal,ridge,fieldArt,deposits};
 const entries={
  0:['buildings',0,104],1:['buildings',1,110],2:['buildings',2,114],
- 4:['mill',0,65],5:['buildings',6,108],6:['buildings',3,118],
+ 4:['mill',0,65],5:['bakery',0,108],6:['buildings',3,118],
  7:['buildings',12,116],8:['buildings',11,77],9:['buildings',13,151],
  10:['buildings',13,151],11:['buildings',8,111],12:['buildings',9,113],
  13:['buildings',9,113],14:['buildings',9,113],15:['buildings',7,112],
@@ -113,10 +113,12 @@ const portals={
   [33,44,88,91,11,0,0,0],[33,45,89,91,11,0,0,0],[34,45,87,91,11,0,0,0],[37,49,88,91,11,0,0,0],
   [25,37,88,91,15,0,0,0],[18,26,91,93,19,4,1,1],[25,37,92,94,17,3,0,0],[44,57,94,95,4,0,0,0]
  ],
+ bakery:[[23,37,91,94,15,0,0,0]],
  mill:[[50,69,89,89,17,1,1,1],null,[13,24,82,87,24,0,0,1],null]
 };
 const vents={
- buildings:{0:[34,4],4:[39,4],6:[61,18],7:[74,5]},
+ buildings:{0:[34,4],4:[39,4],7:[74,5]},
+ bakery:{0:[60.5,18.3]},
  advanced:{0:[74,4],4:[60,3],5:[67,3],6:[68,4],7:[68,4],8:[70,3],9:[76,3],10:[80,4],11:[74,4],12:[25,10],14:[69,5]},
  mill:{2:[27,3]}
 };
