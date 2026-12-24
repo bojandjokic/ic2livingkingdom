@@ -114,15 +114,15 @@ const nav=run(`(()=>{
  }
  const f=LivingRemastered.features(bakery),vent=LivingRemastered.smokeAt(bakery),center=xy(bakery);
  if(Math.abs(vent[0]-center[0]-.105*f.width)>.001||Math.abs(vent[1]-center[1]-(19-.817*f.height))>.001)throw Error("Bakery chimney origin incorrect");
- // The bakery atlas has no static smoke; the emitter stays idle at p=0
- // and produces an active stream in the pixels immediately over the rim.
- g.save();g.setTransform(1,0,0,1,300,300);g.clearRect(-300,-300,1280,800);
- chimney(bakery,0);
- const sx=Math.round(300+vent[0])-7,sy=Math.round(300+vent[1])-42;
- if(g.getImageData(sx,sy,15,45).data.some((v,i)=>i%4===3&&v>0))throw Error("Idle bakery emits smoke");
- chimney(bakery,15);
- if(!g.getImageData(sx,sy,15,45).data.some((v,i)=>i%4===3&&v>0))throw Error("Working bakery has no chimney smoke");
- g.restore();
+ // Observe actual particle gradient origins instead of relying on native
+ // Canvas clearRect alpha semantics, which differ across Canvas versions.
+ const smokeCalls=[],originalGradient=g.createRadialGradient;
+ g.createRadialGradient=function(...args){smokeCalls.push(args);return originalGradient.apply(this,args);};
+ try{
+  chimney(bakery,0);if(smokeCalls.length)throw Error("Idle bakery emits smoke");
+  chimney(bakery,15);
+  if(smokeCalls.length!==15||!smokeCalls.some(([x,y])=>Math.abs(x-vent[0])<1&&Math.abs(y-vent[1])<3))throw Error("Bakery smoke does not begin at chimney opening");
+ }finally{g.createRadialGradient=originalGradient;}
  const oldDoor=LivingNavigation.entry(bakery),oldPad=dock(bakery);bakery[20]=1;LivingNavigation.ensure();
  const mirrored=LivingRemastered.smokeAt(bakery),newDoor=LivingNavigation.entry(bakery),newPad=dock(bakery);
  if(Math.abs(mirrored[0]+vent[0]-2*center[0])>.001||Math.abs(newDoor[0]+oldDoor[0]-2*center[0])>.001||Math.abs(newPad[0]+oldPad[0]-2*center[0])>.001)throw Error("Mirrored feature did not follow sprite");
