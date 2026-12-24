@@ -100,14 +100,56 @@ function landscaping(season,kind,variant){
    if(season===0&&i%7===0)ellipse(a,x+1.4,y-h*.8,.9,.9,'#e7d5a8');
   }
  }
- if(yards.size>=96)yards.delete(yards.keys().next().value);
+ // Building-specific foreground accessories at the edge of the isometric lot.
+ if(kind===0&&season!==3){
+  for(const x of [-49,44]){
+   ellipse(a,x,11,6,2.2,'#3f392e66');ellipse(a,x,10,5,2,'#795238');
+   for(let i=0;i<5;i++){
+    const u=x+i*1.9-4,yy=10-rnd(variant*9+i)*3;
+    a.strokeStyle='#526d35';a.lineWidth=.8;a.beginPath();a.moveTo(u,10);a.lineTo(u-.7,yy-3);a.stroke();
+    ellipse(a,u-.7,yy-3,1.2,.9,i%2?'#d9bf70':'#b65e48');
+   }
+  }
+ }
+ if(kind===11){
+  // Stone drinking trough, with water visible even while the pasture rests.
+  const x=44,y=10;
+  path(a,'#676358',[[x-10,y],[x-3,y-6],[x+10,y-3],[x+4,y+4]],'#49463d');
+  path(a,'#a8a38c',[[x-10,y-3],[x-3,y-9],[x+10,y-6],[x+4,y+1]],'#57574b');
+  path(a,'#587f85',[[x-7,y-3],[x-3,y-7],[x+7,y-5],[x+3,y-1]]);
+  ellipse(a,x+1,y-4,3,.55,'#b9d4c1a0',.05);
+ }
+ if(kind===1||kind===17){
+  // A low firewood rack, drawn with log end rings and depth.
+  for(let row=0;row<2;row++)for(let i=0;i<3-row;i++){
+   const x=-50+i*5+row*2.5,y=11-row*3;
+   path(a,'#775034',[[x-3,y-2],[x+9,y-8],[x+13,y-6],[x+2,y]],'#493524',.35);
+   ellipse(a,x,y-1,2.4,1.8,'#bd9765');ellipse(a,x,y-1,1.25,.9,'#815737');
+  }
+ }
+ if(kind===6){
+  for(let i=0;i<2;i++){
+   const x=44+i*7,y=10+i*2;
+   path(a,'#855c36',[[x-5,y-7],[x+5,y-6],[x+4,y+1],[x-4,y]],'#594027');
+   ellipse(a,x,y-7,5,2,'#c89e65');ellipse(a,x,y-7,3.9,1.4,'#533d29');
+   for(let j=0;j<4;j++)ellipse(a,x+(j-1.5)*1.9,y-7-rnd(j+variant)*2,1.5,1.2,j%2?'#ad4a34':'#a3a44e');
+  }
+ }
+ if(kind===9){
+  // Granite entrance apron; stays behind the original painted castle.
+  for(let i=-3;i<=3;i++)for(let j=0;j<2;j++){
+   const x=i*10+j*5,y=15+j*5;
+   path(a,j?'#8c8b7b':'#a4a28e',[[x-5,y],[x,y-2.5],[x+5,y],[x,y+2.5]],'#67685d',.35);
+  }
+ }
+ if(yards.size>=128)yards.delete(yards.keys().next().value);
  yards.set(key,pad);return pad;
 }
 facade=function(b,night){
  if(g.canvas===c&&!s.world.low&&!b[3]){
   const [x,y]=xy(b),size=b[2]===9?62:35;g.save();
   if(z>=.8){g.translate(x+9,y+4);g.scale(1,.33);g.drawImage(shadow(size),-size,-size);g.restore();g.save();}
-  if(z>=1){const pad=landscaping(q(),[3,11].includes(b[2])?b[2]:0,Math.abs(b[0]*7+b[1]*3)%8);g.drawImage(pad,x-60,y-24,120,48);}
+  if(z>=1){const pad=landscaping(q(),[0,1,3,6,9,11,17].includes(b[2])?b[2]:-1,Math.abs(b[0]*7+b[1]*3)%8);g.drawImage(pad,x-60,y-24,120,48);}
   g.restore();
  }
  baseFacade(b,night);

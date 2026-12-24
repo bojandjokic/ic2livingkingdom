@@ -45,6 +45,8 @@ for(const cb of onloads)cb();
 assert.equal(run('art.naturalWidth'),1254,'base building atlas');
 assert.equal(run('detail.naturalWidth'),1254,'forest atlas');
 assert.equal(run('rural.naturalWidth'),1254,'rural atlas');
+assert.notEqual(run('garment(17,0)[0]'),run('garment(17,1)[0]'),'individual clothing variation');
+assert.equal(run('garment(18,0)[0]'),run('garment(18,2)[0]'),'military uniform retained');
 const output=run(`(()=>{
  start(0);v=0;
  const farm=[1,1,11,0];s.build.push(farm);yard(farm).mode=2;

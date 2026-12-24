@@ -11,7 +11,7 @@ python3 -m http.server 8000
 Visit http://localhost:8000/. Use HTTP rather than opening index.html as a local file; the original title PNG is reconstructed from local text segments.
 
 ## Living Kingdom update
-- Original painted building sprites and title artwork preserved; cached 3× animated sheep/cattle, seasonal foliage, ground details, contact shadows, and existing day/night lighting.
+- Original painted building sprites and title artwork preserved; cached 3× animated sheep/cattle, seasonal foliage, role-specific building accessories, individually varied villager garments and appearance, ground details, contact shadows, and existing day/night lighting.
 - Pasture condition affects food, milk, wool, cattle, and hides. Farm inspection includes a rest/resume control; resting keeps the cycle and already-produced goods. Winter and drought increase wear.
 - Farm goods market: sheep/cattle products can be imported or sold at changing prices. Uses existing treasury and storage accounting.
 - Occupational FSM now distinguishes husbandry, pasture rest, cultivation, milling, smithing, teaching, research, and stock handling. Experience is job-specific; the actual assigned worker's skill determines the existing output bonus. Existing saves retain their fields.
