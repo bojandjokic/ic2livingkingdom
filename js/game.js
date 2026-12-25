@@ -3014,77 +3014,137 @@ function linePace(path,f){
 // Headings are measured on the ground plane, before the map halves vertical distances.
 function wagonHeading(a,b){return Math.atan2(2*(b[1]-a[1]),b[0]-a[0])}
 function wagonSector(angle){return (Math.round(angle*4/Math.PI)+8)%8}
+// End views keep the legs independent so the hooves follow the same gait as the side art.
+function endHorse(x,y,pace,grey,front){
+ const P=pace*9,bob=pace?.55*Math.cos(2*P):.19*Math.sin(t*2)
+ const ink='#251612',light=grey?'#e3d7c3':'#d9874c',mid=grey?'#847466':'#8b4322'
+ const coat=glaze(-9,0,9,0,ink,mid,light,mid,'#48291e',ink)
+ g.save();g.translate(x,y)
+ oval('#24140955',0,0,10,3)
+ for(const far of [true,false])for(const side of [-1,1]){
+  const fore=front!==far
+  const [stride,lift]=pace?pawCycle(P+(side<0?Math.PI:0)+(fore?1.55:0),.61,14.64):[0,0]
+  const u=side*(far?3:5.5),v=(far?-5:4)+(front?1:-1)*stride*.46-lift*4
+  const knee=u+side*.65
+  limb(u,-20,knee,v-8,4,ink);limb(knee,v-8,u,v,2.7,ink)
+  limb(u-.45,-19,knee-.4,v-8,2.6,far?'#543521':mid)
+  limb(knee-.6,v-8,u-.6,v-1,.9,far?mid:light)
+  oval('#1e1614',u,v,1.9,1.25);oval('#96765c',u-.3,v-.6,1.25,.4)
+ }
+ g.translate(0,bob)
+ carving('M-7 -17Q-13 -35 0 -34Q13 -35 7 -17Q4 -12 0 -16Q-4 -12 -7 -17Z',coat,ink)
+ for(const side of [-1,1]){
+  g.save();g.scale(side,1)
+  carving('M1 -18Q5 -17 7 -24Q5 -16 1 -18Z','#361d17')
+  carving('M8 -27Q5 -22 0 -22',null,ink,2.4)
+  carving('M8 -27Q5 -22 0 -22',null,'#ad7440',.65)
+  oval('#edbf6e',6,-25,1,1);oval('#70401b',6,-25,.55,.55)
+  carving('M3 -39L5 -45Q7 -40 4 -37Z',mid,ink)
+  g.restore()
+ }
+ if(front){
+  carving('M-5 -37Q0 -42 5 -37L3 -27Q0 -23 -3 -27Z',coat,ink)
+  carving('M-1 -38L1 -37L0 -29Z','#fbe2b2')
+  carving('M-5 -36Q0 -34 5 -36M-3 -30L3 -30',null,'#372119',1.35)
+  carving('M-5 -36Q0 -34 5 -36M-3 -30L3 -30',null,'#d2a35b',.45)
+  for(const side of [-1,1]){
+   oval(ink,side*3.6,-34,1,.95);oval('#fff4ce',side*3.6,-34.3,.35,.35)
+  }
+  oval('#392622',0,-27,3.25,2.2)
+  for(const side of [-1,1])oval('#160f0e',side*1.7,-27,.75,.6)
+  carving('M-5 -38Q-1 -42 4 -39L-2 -36L0 -39Z',ink)
+ }else{
+  carving('M-4 -39Q2 -42 4 -38L6 -32L-5 -32Z','#32231f',ink)
+  carving('M-7 -30Q0 -34 7 -30L8 -27Q0 -30 -8 -27Z',grey?'#243149':'#79181b','#d49c51')
+  g.save();g.translate(0,-26);g.rotate(.12*Math.sin(P)+.06*Math.sin(3*t))
+  carving('M-3 1Q1 -4 3 1Q5 7 1 21L0 17L-2 22Q-5 8 -3 1Z',glaze(-4,0,4,0,ink,'#604639','#211a17',ink),ink)
+  carving('M-2 1Q-3 10 -2 16',null,'#99745b',.5);g.restore()
+ }
+ g.restore()
+}
 function angledWagon(x,y,sector,pace,item,cargo,merchant){
- const theta=sector*Math.PI/4,C=Math.cos(theta),S=Math.sin(theta)
+ const theta=sector*Math.PI/4,C=Math.cos(theta),S=Math.sin(theta),front=S>0
+ const endOn=sector===2||sector===6,near=C<0?-1:1
  const point=(u,v,h=0)=>[x+C*u-S*v,y+(S*u+C*v)/2-h]
  const stroke=(a,b,w,color)=>limb(...point(...a),...point(...b),w,color)
- const dot=(color,u,v,h,w,r)=>oval(color,...point(u,v,h),w,r)
- const surface=(color,...corners)=>poly(color,...corners.flatMap(p=>point(...p)))
- const step=pace*9,bob=.6*Math.sin(2*step),near=C<0?-1:1
- for(let u=-34;u<=32;u+=8)dot('#24160816',u,0,0,15,5)
+ const bob=.55*Math.cos(18*pace),end=front?2:-40
+ g.save();g.translate(x,y);g.rotate(Math.atan2(S/2,C));oval('#25140842',0,0,endOn?22:39,9);g.restore()
  function wheels(side){
-  for(let u of [-32,-5]){
-   g.save();g.translate(...point(u,side*13,8));g.scale(near*Math.max(.32,Math.abs(C)),1)
+  for(const u of [-32,-5]){
+   g.save();g.translate(...point(u,side*13,8));g.scale(near*Math.max(.36,Math.abs(C)),1)
    tradeWheel(0,0,8,pace*108/Math.PI/8);g.restore()
   }
  }
+ // Map the original timber and canvas panels onto the visible walls.
+ function panel(u,v,du,dv,cap){
+  const [a,b]=point(u,v,9),[r,s]=point(u+du,v+dv,9)
+  g.save();g.transform(r-a,s-b,0,1,a,b+bob)
+  g.fillStyle='#482b1a';g.fillRect(0,-12,1,12)
+  if(coachParts.length){
+   if(merchant)g.drawImage(coachSheet,cap?165:43,670,cap?350:578,455,0,-43,1,43)
+   else g.drawImage(coachSheet,76,963,525,163,0,-14,1,14)
+  }
+  if(cap) {g.fillStyle='#23130538';g.fillRect(0,merchant?-41:-13,1,merchant?41:13)}
+  g.restore()
+ }
+ function driver(){
+  g.save();g.translate(...point(2,0,10-bob));g.scale(near*.82,.82)
+  g.beginPath();g.rect(-18,-53,37,38);g.clip()
+  townsman(0,0,merchant?43:9,1,null,0,'cart',0,!front)
+  g.restore()
+ }
  function bed(){
   wheels(-near)
-  const end=S>0?2:-40,side=near*11
-  surface('#59331e',[-40,-11,19],[2,-11,19],[2,11,19],[-40,11,19])
+  if(!front)driver()
+  const h=21-bob
+  const top=merchant?51-bob:h
+  poly(merchant?'#c5a174':'#472713',...point(-40,-11,top),...point(2,-11,top),...point(2,11,top),...point(-40,11,top))
+  if(coachParts.length){
+   g.save();g.translate(...point(-40,-11,top));g.transform(C,S/2,-S,C/2,0,0)
+   if(merchant){
+    for(let i=0;i<6;i++)g.drawImage(coachSheet,113,713,88,208,i*7,0,7.1,22)
+    g.fillStyle=glaze(0,0,0,22,'#54321988','#ffeab644','#ffdfa022','#61391999')
+    g.fillRect(0,0,42,22)
+   }else{
+    for(let i=0;i<5;i++)g.drawImage(coachSheet,337,969,162,33,0,i*4.4,42,4.5)
+    g.fillStyle='#30180660';g.fillRect(0,0,42,22)
+   }
+   g.restore()
+  }
   if(merchant){
-   for(let u=-39;u<=1;u+=2){
-    dot('#553622',u,0,29,13,16)
-    dot((u+39)%10?'#ebca8d':'#b78a55',u,0,29,12,15)
-    dot('#ffedbc',u,0,39,9,5)
+   for(let u=-40;u<=2;u+=7){
+    stroke([u,-11,top],[u,11,top],1.3,'#82512f88')
+    stroke([u,-11,top+.4],[u,11,top+.4],.6,'#f6ddb1')
    }
-   if(S<0){dot('#543225',end,0,28,9,12);dot('#271b18',end,0,27,7,10)}
-  }else if(cargo)loadGoods(item==2?25:freight[item]||40,...point(-19,0,20))
-  for(let i=0;i<4;i++){
-   let h=9+3*i+bob
-   for(let [a,b] of [[[-40,side,h],[2,side,h]],[[end,-11,h],[end,11,h]]]){
-    stroke(a,b,3.4,'#482616');stroke(a,b,2.3,i%2?'#a46437':'#88502a')
-    stroke([...a.slice(0,2),h+1],[...b.slice(0,2),h+1],.6,'#e6ad64')
-   }
+  }else{
+   for(let v of [-11,11])stroke([-40,v,h],[2,v,h],1.1,'#b07a43')
+   if(cargo)loadGoods(item==2?25:freight[item]||40,...point(-19,0,h+2))
   }
-  for(let u of [-40,2])for(let v of [-11,11])if(u===end||v===side){
-   stroke([u,v,8],[u,v,20],2,'#503423');dot('#edbc69',u,v,18,.8,.8)
+  if(!endOn)panel(-40,near*11,42,0,false)
+  panel(end,-11,0,22,true)
+  for(const v of [-11,11]){
+   stroke([end,v,9],[end,v,h],1.6,'#412417')
+   oval('#eab963',...point(end,v,h-2),.8,.8)
   }
+  if(front)driver()
   wheels(near)
  }
- function teamHorse(v,phase,dark){
-  const coat=dark?'#563326':'#914c29',shine=dark?'#845540':'#be7543',mane='#2d1b15'
-  const nod=Math.sin(phase*2),h=17+nod
-  for(let side of [-near,near])for(let leg of [-1,1]){
-   const swing=Math.sin(phase)*side*leg,lift=pace?Math.max(0,Math.cos(phase)*side*leg)*4:0
-   const u=25+leg*8,w=v+side*4,knee=[u+2*swing+leg,w,7+lift/2],hoof=[u+6*swing,w,1+lift]
-   stroke([u,w,h],knee,4,side===near?coat:mane);stroke(knee,hoof,2.6,mane)
-   dot('#211817',...hoof,2,1.3)
-  }
-  function head(){
-   stroke([32,v,h],[38,v,29+nod],10,coat)
-   stroke([30,v,h+4],[36,v,32+nod],3,mane)
-   for(let j of [-2,2])stroke([39,v+j,30+nod],[38,v+j,36+nod],2,mane)
-   stroke([39,v,30+nod],[46,v,24+nod],8,shine)
-   dot(mane,46,v,24+nod,3.8,3)
-   for(let j of [-3,3])dot('#16100c',42,v+j,29+nod,1,1)
-   stroke([44,v-4,26+nod],[44,v+4,26+nod],1.4,'#d8a458')
-  }
-  if(S<0)head()
-  for(let u of S<0?[33,25,17]:[17,25,33]){
-   dot(coat,u,v,h,7.5,8);dot(shine,u,v,h+4,6,3)
-  }
-  stroke([25,v-7,h+3],[25,v+7,h+3],3,mane)
-  dot('#e4af55',25,v+near*7,h+3,1.3,1.3)
-  stroke([15,v,h+3],[10,v+3*Math.sin(phase),7],4,mane)
-  if(S>0)head()
- }
  function team(){
-  for(let j of [-1,1])stroke([-5,j*6,12],[33,j*6,14],2,'#654027')
-  if(merchant)teamHorse(-near*9,step+.9,true)
-  teamHorse(merchant?near*9:0,step,false)
+  for(const j of [-1,1])stroke([-3,j*7,12],[33,j*7,14],2,'#694127')
+  for(const v of merchant?[-near*10,near*10]:[0]){
+   const far=v*near<0,p=far&&pace?pace+.19:pace
+   const [a,b]=point(28,v)
+   if(endOn)endHorse(a,b,p,merchant&&!far,front)
+   else{
+    g.save();g.translate(a,b);g.transform(near*.86,S*.19,0,1,0,0)
+    horse(0,0,1,p,far?0:merchant?1:2,true);g.restore()
+   }
+   const [ax,ay]=point(3,0,26),[bx,by]=endOn?point(28,v+5,28):[a+near*20,b+S*4-29]
+   g.beginPath();g.moveTo(ax,ay);g.quadraticCurveTo((ax+bx)/2,(ay+by)/2+7,bx,by)
+   g.lineWidth=.8;g.strokeStyle='#352117';g.stroke()
+  }
  }
- if(S<0){team();bed()}else{bed();team()}
+ if(front){bed();team()}else{team();bed()}
 }
 function wagon(x,y,face,pace,item,cargo,merchant=false,heading=face<0?Math.PI:0){
 const sector=wagonSector(heading)
