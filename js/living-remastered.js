@@ -210,7 +210,7 @@ fieldArt=function(b){
 drawMan=function(x,y,k,dir,phase,load=0,action='',stroke=0,back=false,bend=0,heading=0,variant=0,gender=null){
  // Keep the established articulated tool, carry and rear-facing poses until
  // those complete animation sheets are available.
- if(!has('people')||load||action||back||bend||Math.abs(dir)<.5)return classic.drawMan.apply(this,arguments);
+ if((k===17&&gender!==null)||!has('people')||load||action||back||bend||Math.abs(dir)<.5)return classic.drawMan.apply(this,arguments);
  const row=gender==='female'?1:gender==='male'?(k===18?2:[9,22].includes(k)?3:0):k===18?2:[4,43].includes(k)?1:[9,22].includes(k)?3:0;
  const walk=phase!==null&&Number.isFinite(phase),f=walk?((phase%(Math.PI*2)+Math.PI*2)%(Math.PI*2))/(Math.PI*2):0;
  const index=row*4+(walk?[1,2,3,2][Math.floor(f*4)]:0),r=M.people[index],height=34,width=height*r[2]/r[3];
