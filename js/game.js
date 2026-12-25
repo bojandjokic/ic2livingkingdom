@@ -1410,7 +1410,7 @@ let [x,y]=pos
   walkers113.push([x,y]);pos=[x,y]
  }
  if(window.LivingNavigation){pos=LivingNavigation.safeFoot([x,y],currentWorker,k);[x,y]=pos;}
- let p97=actorID(pos,k,pace)||resident;if(offMap(x,y))return
+ let p97=actorID(pos,k,pace,resident);if(offMap(x,y))return
 list.push([y+3,()=>{g.save();g.globalAlpha=Math.max(0,Math.min(1,alpha))
 if(!carry&&!job&&pace&&[4,18,43,9].includes(k)&&darkness()>.28)job='torch';townsman(x,y,k,face,pace?(meters==null?pace*(carry?9.8:k==18?9.6:12.5)+k*1.43:strideAngle(meters,k,carry)):null,carry,job||(swing?(k==17?'axe':'sickle'):''),swing,Math.sin(heading)<-.35,bend,heading,(p97?.id??0)%3,p97?citizenGender(p97):null);personDetail(x,y,k,face,carry,pace,job)
 if(p97?.xp>=50&&!carry&&!bend&&!s.world.low){
@@ -4039,13 +4039,14 @@ function identity(b){let citizen=peopleRoll().find(p=>p.id==b[5]?.resident&&p.jo
 let k=b[2],max=b[3]>0?duration[k]*8:(recipes[k-23]?.[2]||4)*8,a=b[3]>0?max-b[3]:b[5]?.p||0
 return '<canvas id="face" width="60" height="60" style="width:60px;height:60px;float:left;margin-right:9px;background:#332b24;border:1px solid #b48d4c"></canvas><b>'+(citizen?citizen.name+' · '+(year()-citizen.born)+' · XP '+(citizen.xp||0):person(b))+'</b><br>'+(waiting.has(b)?'Čeka radnika':b[3]>0?'Graditelj':jobs[k])+'<br><small>'+(b[12]?'Dostava materijala':b[14]>s.day?'Popravka · '+(b[14]-s.day):b[4]||'')+'</small><div style="clear:both"></div>'+(b[3]>0||k in output?'<progress style="width:100%" max="'+max+'" value="'+Math.min(a,max)+'"></progress>':'')+(k==34?'Lokalne isporuke · '+(b[5]?.handled||0):'')+(k==54?B('Dodaj zapregu','fleetBuy()'):'')}
 function portraitPlus(){let p=$('face'),b=s.build[selected];if(!p||!b)return
-if(peopleSheets[0].naturalWidth){
+const resident=citizenAt(b);
+if(!resident&&peopleSheets[0].naturalWidth){
  p.width=p.height=180
  let a=p.getContext('2d'),f=a.createRadialGradient(70,62,5,92,105,142)
  f.addColorStop(0,'#b2905b');f.addColorStop(1,'#191a14');a.fillStyle=f;a.fillRect(0,0,180,180)
  bust(a,suit(b[3]>0?42:workDress(b[2])),false,-21,4,215,215)
  a.strokeStyle='#c69853';a.lineWidth=3;a.strokeRect(2,2,176,176);return}
-let x=g,y=ctx;try{g=ctx=p.getContext('2d');g.scale(2.3,2.3);townsman(13,33,b[3]>0?42:workDress(b[2]),1,null)}finally{g=x;ctx=y}}
+let x=g,y=ctx;try{g=ctx=p.getContext('2d');g.scale(2.3,2.3);townsman(13,33,b[3]>0?42:workDress(b[2]),1,null,0,'',0,false,0,0,(resident?.id??0)%3,resident?citizenGender(resident):null)}finally{g=x;ctx=y}}
 function fortMenu(){
 return '<hr id="forts"><b>Utvrđenja</b>'+defensePanel()+['Palisada · 4 drveta','Kameni zid · 6 kamena','Šanac · 1 drvo, 2 kamena','Ukloni segment','Kapija · 4 drveta, 2 kamena',L('Rotiraj postojeći segment','Rotate existing segment'),'Drveni zid · 7 drveta',L('Ograda · 2 drveta','Fence · 2 wood')].map((a,i)=>B(a,'sel=-1;tool='+(i+3)+';ui()',tool==i+3?'on':'')).join('')+B('Pravac '+(wallDir?'↗':'↘')+' · R / F','turnWall()')+'<small>Kapija se ugrađuje klikom na zid. Esc za kraj.</small>'+garrisons().map(b=>Array.from({length:b[7]},(_,i)=>{let n=b[13]?.[i]||0;return '<p>'+person(b,i)+' · '+(n>=10?'Vitez':n>=4?'Veteran':'Regrut')+' · '+n+' XP</p>'}).join('')).join('')}
 function chart(i,color){
@@ -5763,7 +5764,7 @@ function civicArt(k){
  return true
 }
 let followID=null,currentWorker=null,subjects=[],routesNow=[],lastStepSound=0,tracked=new Map(),tracks=[],lastScene,bridgeLift=0,peopleById=new Map(),social=[],nextWildSound=0
-function citizenAt(b){return b&&(replacement99(b)||peopleById.get(b[5]?.resident))}
+function citizenAt(b){return b&&(replacement99(b)||peopleById.get(b[5]?.resident)||s.world.people?.find(p=>p.id===b[5]?.resident)||s.world.people?.find(p=>p.job&&p.job[0]===b[0]&&p.job[1]===b[1]&&p.job[2]===b[2]))}
 const bubbles97=[],heads97=[]
 function complaints97(p){
  const list=[]
@@ -5820,8 +5821,8 @@ function showNeeds97(){
  g.restore()
 }
 
-function actorID(pos,k,pace){
- let worker=forced98||citizenAt(currentWorker);if(!forced98&&worker?.mind98?.away)worker=null
+function actorID(pos,k,pace,resident=null){
+ let worker=resident||forced98||citizenAt(currentWorker);if(!resident&&!forced98&&worker?.mind98?.away)worker=null
  if(!worker&&[9,43,4].includes(k))worker=s.world.people?.find(p=>!p.job&&!p.cover99&&!p.mind98?.away&&!s.runs.some(j=>j.person98===p.id)&&!tracked.has(p.id))
  if(!worker)return
  if(!tracked.has(worker.id))tracked.set(worker.id,pos)
