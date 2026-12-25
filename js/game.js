@@ -1134,7 +1134,7 @@ list.push([base[1]+1,()=>{for(let m=0;m<7;m++){let u=(p*.45+m/7)%1;oval('rgba(22
 let atTree=p>=7&&p<16
 let heading=atTree?(side<0?Math.PI:0):leg?leg.heading:p<30?Math.atan2(2*(dest[1]-base[1]),dest[0]-base[0]):Math.atan2(2*(base[1]-dest[1]),base[0]-dest[0])
 let face=atTree?side:leg?leg.face:Math.cos(heading)<0?-1:1
-actor(list,pos,17,p>=16&&p<22?24:p>=26&&p<30?20:0,face,1,chop?(p-7)*Math.PI*.8:0,atTree?0:1,heading,chop?'axe':'',0,leg?leg.d:atTree?0:streetLength([p<30?base:dest,pos]))
+actor(list,pos,17,p>=16&&p<22?24:p>=26&&p<30?20:0,face,1,chop?(p-7)*Math.PI*.8:0,atTree?0:1,heading,chop?'axe':'',0,leg?leg.d:atTree?0:streetLength([p<30?base:dest,pos]),citizenAt(b)||s.world.people?.find(p=>p.id===b[5]?.resident))
 }
 
 function loadGoods(code,x,y){
@@ -1397,7 +1397,7 @@ if(!rank){oval(ink,-4,sy+11,8,8);oval(roundShade(-4,sy+11,7,1,'#351f12','#794727
 g.save();g.translate(-4,sy+12);g.scale(q,q);shape(c,[[-7,-7],[0,-9,7,-7],[8,4,0,9],[-8,4,-7,-7]]);g.restore()}
 line(gold,-4,sy+6,-4,sy+18,1.8);line(gold,-9,sy+11,1,sy+11,1.6);oval(silver,-4,sy+11,2,2);g.restore()}
 }
-function actor(list,pos,k,carry,face,alpha=1,swing=0,pace=t,heading=0,job='',bend=0,meters=null){
+function actor(list,pos,k,carry,face,alpha=1,swing=0,pace=t,heading=0,job='',bend=0,meters=null,resident=null){
 let [x,y]=pos
  if(wagons113.length){
   for(const [u,w] of yield113){
@@ -1410,7 +1410,7 @@ let [x,y]=pos
   walkers113.push([x,y]);pos=[x,y]
  }
  if(window.LivingNavigation){pos=LivingNavigation.safeFoot([x,y],currentWorker,k);[x,y]=pos;}
- let p97=actorID(pos,k,pace);if(offMap(x,y))return
+ let p97=actorID(pos,k,pace)||resident;if(offMap(x,y))return
 list.push([y+3,()=>{g.save();g.globalAlpha=Math.max(0,Math.min(1,alpha))
 if(!carry&&!job&&pace&&[4,18,43,9].includes(k)&&darkness()>.28)job='torch';townsman(x,y,k,face,pace?(meters==null?pace*(carry?9.8:k==18?9.6:12.5)+k*1.43:strideAngle(meters,k,carry)):null,carry,job||(swing?(k==17?'axe':'sickle'):''),swing,Math.sin(heading)<-.35,bend,heading,(p97?.id??0)%3,p97?citizenGender(p97):null);personDetail(x,y,k,face,carry,pace,job)
 if(p97?.xp>=50&&!carry&&!bend&&!s.world.low){
