@@ -22,6 +22,26 @@ const server=http.createServer((req,res)=>{
   await page.goto('http://127.0.0.1:'+server.address().port+'/',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.getElementById('menu')?.style.backgroundImage.includes('blob:'),{},{timeout:30000});
   await page.waitForFunction(()=>art.naturalWidth>0&&detail.naturalWidth>0&&rural.naturalWidth>0&&window.LivingRemastered?.ready()&&window.LivingGoods?.ready());
+  const directions=await page.evaluate(()=>{
+   const original=g,oldCtx=ctx,pad=document.createElement('canvas')
+   pad.width=160;pad.height=140
+   try{
+    g=ctx=pad.getContext('2d')
+    const frames=new Set()
+    for(const merchant of [false,true])for(let i=0;i<8;i++){
+     const angle=i*Math.PI/4,end=[60*Math.cos(angle),30*Math.sin(angle)]
+     const heading=wagonHeading([0,0],end)
+     if(wagonSector(heading)!==i||wagonSector(walkingPoint([[0,0],end],.5,true).heading)!==(i+4)%8)throw Error('Wrong wagon direction '+i)
+     for(const d of [0,5]){
+      g.clearRect(0,0,160,140)
+      wagon(80,88,1,wagonPace(d),1,true,merchant,heading)
+      frames.add(pad.toDataURL())
+     }
+    }
+    return frames.size
+   }finally{g=original;ctx=oldCtx}
+  })
+  assert.equal(directions,32,'Each wagon type, direction and stride should render distinctly')
   await page.locator('#menu button').filter({hasText:/Free play|Slobodna igra/i}).first().click();
   await page.waitForFunction(()=>document.getElementById('menu').hidden===true);
   await page.evaluate(()=>{

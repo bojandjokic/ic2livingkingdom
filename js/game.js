@@ -1108,7 +1108,7 @@ function messengers(list){
  let goods=qty?[item===0,item===1,item>1]:[]
  haulCart(list,route,f,goods,still||unload,returning,unload?(time-len)/3:0)
  continue}
- if(j.cart)cartArt(list,a.p,j.cart,a.face,qty,item,unload||still?0:wagonPace(a.d))
+ if(j.cart)cartArt(list,a.p,j.cart,a.face,qty,item,unload||still?0:wagonPace(a.d),a.heading)
  if(j.cart===2)continue
  let k=kind==='grain'?3:kind==='flour'?4:kind==='bake'?5:9,carry=qty&&!j.cart?(item==2?25:freight[item]):0
  forced98=peopleById.get(j.person98);actor(list,a.p,k,carry,a.face,1,0,still||unload?0:1,a.heading,j.cart?'cart':'',wait||j.cart?0:Math.max(0,1-Math.abs(time-len)/2,1-(2*len+3-time)/2),a.d)
@@ -3008,10 +3008,88 @@ oval('#412414',0,0,3,3);oval('#e2af62',0,0,1.65,1.65);g.restore()}
 function wagonPace(d){return d*Math.PI/108}
 function linePace(path,f){
  let u=Math.max(0,Math.min(1,f))*(path.length-1),d=0
- for(let i=1;i<=Math.ceil(u);i++)d+=Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1])*Math.min(1,u-i+1)
+ for(let i=1;i<=Math.ceil(u);i++)d+=Math.hypot(path[i][0]-path[i-1][0],2*(path[i][1]-path[i-1][1]))*Math.min(1,u-i+1)
  return wagonPace(d)
 }
-function wagon(x,y,face,pace,item,cargo,merchant=false){
+// Headings are measured on the ground plane, before the map halves vertical distances.
+function wagonHeading(a,b){return Math.atan2(2*(b[1]-a[1]),b[0]-a[0])}
+function wagonSector(angle){return (Math.round(angle*4/Math.PI)+8)%8}
+function angledWagon(x,y,sector,pace,item,cargo,merchant){
+ const theta=sector*Math.PI/4,C=Math.cos(theta),S=Math.sin(theta)
+ const point=(u,v,h=0)=>[x+C*u-S*v,y+(S*u+C*v)/2-h]
+ const stroke=(a,b,w,color)=>limb(...point(...a),...point(...b),w,color)
+ const dot=(color,u,v,h,w,r)=>oval(color,...point(u,v,h),w,r)
+ const surface=(color,...corners)=>poly(color,...corners.flatMap(p=>point(...p)))
+ const step=pace*9,bob=.6*Math.sin(2*step),near=C<0?-1:1
+ for(let u=-34;u<=32;u+=8)dot('#24160816',u,0,0,15,5)
+ function wheels(side){
+  for(let u of [-32,-5]){
+   g.save();g.translate(...point(u,side*13,8));g.scale(near*Math.max(.32,Math.abs(C)),1)
+   tradeWheel(0,0,8,pace*108/Math.PI/8);g.restore()
+  }
+ }
+ function bed(){
+  wheels(-near)
+  const end=S>0?2:-40,side=near*11
+  surface('#59331e',[-40,-11,19],[2,-11,19],[2,11,19],[-40,11,19])
+  if(merchant){
+   for(let u=-39;u<=1;u+=2){
+    dot('#553622',u,0,29,13,16)
+    dot((u+39)%10?'#ebca8d':'#b78a55',u,0,29,12,15)
+    dot('#ffedbc',u,0,39,9,5)
+   }
+   if(S<0){dot('#543225',end,0,28,9,12);dot('#271b18',end,0,27,7,10)}
+  }else if(cargo)loadGoods(item==2?25:freight[item]||40,...point(-19,0,20))
+  for(let i=0;i<4;i++){
+   let h=9+3*i+bob
+   for(let [a,b] of [[[-40,side,h],[2,side,h]],[[end,-11,h],[end,11,h]]]){
+    stroke(a,b,3.4,'#482616');stroke(a,b,2.3,i%2?'#a46437':'#88502a')
+    stroke([...a.slice(0,2),h+1],[...b.slice(0,2),h+1],.6,'#e6ad64')
+   }
+  }
+  for(let u of [-40,2])for(let v of [-11,11])if(u===end||v===side){
+   stroke([u,v,8],[u,v,20],2,'#503423');dot('#edbc69',u,v,18,.8,.8)
+  }
+  wheels(near)
+ }
+ function teamHorse(v,phase,dark){
+  const coat=dark?'#563326':'#914c29',shine=dark?'#845540':'#be7543',mane='#2d1b15'
+  const nod=Math.sin(phase*2),h=17+nod
+  for(let side of [-near,near])for(let leg of [-1,1]){
+   const swing=Math.sin(phase)*side*leg,lift=pace?Math.max(0,Math.cos(phase)*side*leg)*4:0
+   const u=25+leg*8,w=v+side*4,knee=[u+2*swing+leg,w,7+lift/2],hoof=[u+6*swing,w,1+lift]
+   stroke([u,w,h],knee,4,side===near?coat:mane);stroke(knee,hoof,2.6,mane)
+   dot('#211817',...hoof,2,1.3)
+  }
+  function head(){
+   stroke([32,v,h],[38,v,29+nod],10,coat)
+   stroke([30,v,h+4],[36,v,32+nod],3,mane)
+   for(let j of [-2,2])stroke([39,v+j,30+nod],[38,v+j,36+nod],2,mane)
+   stroke([39,v,30+nod],[46,v,24+nod],8,shine)
+   dot(mane,46,v,24+nod,3.8,3)
+   for(let j of [-3,3])dot('#16100c',42,v+j,29+nod,1,1)
+   stroke([44,v-4,26+nod],[44,v+4,26+nod],1.4,'#d8a458')
+  }
+  if(S<0)head()
+  for(let u of S<0?[33,25,17]:[17,25,33]){
+   dot(coat,u,v,h,7.5,8);dot(shine,u,v,h+4,6,3)
+  }
+  stroke([25,v-7,h+3],[25,v+7,h+3],3,mane)
+  dot('#e4af55',25,v+near*7,h+3,1.3,1.3)
+  stroke([15,v,h+3],[10,v+3*Math.sin(phase),7],4,mane)
+  if(S>0)head()
+ }
+ function team(){
+  for(let j of [-1,1])stroke([-5,j*6,12],[33,j*6,14],2,'#654027')
+  if(merchant)teamHorse(-near*9,step+.9,true)
+  teamHorse(merchant?near*9:0,step,false)
+ }
+ if(S<0){team();bed()}else{bed();team()}
+}
+function wagon(x,y,face,pace,item,cargo,merchant=false,heading=face<0?Math.PI:0){
+const sector=wagonSector(heading)
+if(sector%4)return angledWagon(x,y,sector,pace,item,cargo,merchant)
+face=sector===4?-1:1
 let a=pace*9,bob=pace?Math.sin(a*2)*.5:0
 g.save();g.translate(x,y);g.scale(face,1)
 oval('#26140650',-14,0,33,5)
@@ -3152,7 +3230,8 @@ function drive113(o,path,speed,dst){
   return false
  }
  car.wait=0;car.ahead=null;car.moving=true;car.face=p[0]<car.pos[0]?-1:1
- car.d+=Math.abs(p[0]-car.pos[0]);car.pos=p;car.n=n
+ car.heading=wagonHeading(car.pos,p)
+ car.d+=Math.hypot(p[0]-car.pos[0],2*(p[1]-car.pos[1]));car.pos=p;car.n=n
  return n>=path.length-1
 }
 function traffic113(){
@@ -3202,7 +3281,8 @@ function caravanArt(list){
  let [x,y]=location113(o),a=o.car113,face=a?.face||1
  list.push([y+4,()=>{
  g.save();g.translate(x,y);g.scale(.76,.76)
- wagon(-10*face,0,face,a?.moving?wagonPace(a.d):0,-1,true,true)
+ const heading=a?.heading??wagonHeading(o.path[0],o.path[1]||o.path[0])
+ wagon(-10*Math.cos(heading),-5*Math.sin(heading),face,a?.moving?wagonPace(a.d):0,-1,true,true,heading)
  if(o.parked){
  rect('#302115e6',-44,-66,88,15);g.fillStyle='#ffdf9a';g.textAlign='center';g.font='11px Georgia';g.fillText(L('Karavan','Caravan')+' · '+(s.caravan-s.day),0,-55)
  for(let i=0;i<3;i++)loadGoods(40,-24+i*9,10-i*3)
@@ -3210,9 +3290,9 @@ function caravanArt(list){
  g.restore()
  }])
 }
-function cartArt(list,pos,type,face,cargo,item=-1,pace=t){
+function cartArt(list,pos,type,face,cargo,item=-1,pace=t,heading=face<0?Math.PI:0){
 let [x,y]=pos
-if(type==2&&s.storm&&q()!=3)for(let i of [-5,5])limb(x-24*face,y+i,x-45*face,y+i+6,2,"#51371faf");if(type==2){list.push([y+2,()=>wagon(x,y,face,pace,item,cargo)]);return}
+if(type==2&&s.storm&&q()!=3)for(let i of [-5,5])limb(x-24*Math.cos(heading),y+i-12*Math.sin(heading),x-45*Math.cos(heading),y+i+6-22*Math.sin(heading),2,"#51371faf");if(type==2){list.push([y+2,()=>wagon(x,y,face,pace,item,cargo,false,heading)]);return}
 list.push([y+2,()=>{g.save();g.translate(x,y);g.scale(face,1)
 limb(-18,-6,18,-5,2,'#594024')
 rect('#52331c',-33,-18,24,12);for(let i=0;i<3;i++)rect('#af723d',-32,-17+i*4,22,3)
@@ -4868,7 +4948,7 @@ function provincialArt(list){caravanView(list);
  let a=govt(),school=s.build.find(b=>b[2]==71&&working(b))
  for(let run of a.runs){
  let f=Math.min(.999,(s.day+(clock+fraction())/8-run.start)/(run.end-run.start)),p=walkLine(run.path,f)
- cartArt(list,p,2,walkLine(run.path,f+.001)[0]<p[0]?-1:1,run.qty,run.item,linePace(run.path,f))}
+ cartArt(list,p,2,walkLine(run.path,f+.001)[0]<p[0]?-1:1,run.qty,run.item,linePace(run.path,f),wagonHeading(p,walkLine(run.path,f+.001)))}
  for(let b of s.build){
  let h=b[5]?.village;if(!h||!b[7])continue
  let [x,y]=xy(b)
@@ -5059,8 +5139,8 @@ function caravanView(list){
  let f=Math.min(.999,(s.day+(clock+fraction())/8-trip.start)/trip.days),p=walkLine(trip.path,f),ahead=walkLine(trip.path,f+.001),dir=ahead[0]<p[0]?-1:1
  if(trip.safe113){
   p=location113(trip);dir=trip.car113?.face||dir
-  list.push([p[1]+2,()=>{g.save();g.translate(...p);g.scale(.78,.78);wagon(0,0,dir,trip.car113?.moving?wagonPace(trip.car113.d):0,trip.item,trip.qty);g.restore()}])
- }else cartArt(list,p,2,dir,trip.qty,trip.item,f<.999?linePace(trip.path,f):0)
+  list.push([p[1]+2,()=>{g.save();g.translate(...p);g.scale(.78,.78);wagon(0,0,dir,trip.car113?.moving?wagonPace(trip.car113.d):0,trip.item,trip.qty,false,trip.car113?.heading??wagonHeading(p,ahead));g.restore()}])
+ }else cartArt(list,p,2,dir,trip.qty,trip.item,f<.999?linePace(trip.path,f):0,wagonHeading(p,ahead))
  if(trip.guard)for(let i of [-1,1])actor(list,[p[0]+i*24,p[1]+i*9],18,0,dir)
  if(trip.ambush>s.day)for(let i of [-1,1])actor(list,[p[0]+i*37,p[1]+14],17,0,-i)
  }
