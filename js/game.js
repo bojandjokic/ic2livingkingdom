@@ -1157,11 +1157,11 @@ rect(code==2?'#9a5723':'#638fa4',-5,-7,10,2)
 g.restore()}
 const livery={
 2:['#724731','#d69758'],3:['#8d5a21','#ddae51'],4:['#655039','#dfc69a'],5:['#988778','#fff2d7'],9:['#254367','#559db0'],12:['#403b38','#928572'],13:['#423727','#b98b42'],14:['#444957','#9199a0'],15:['#43291b','#ac6340'],16:['#434558','#9fabb2'],17:['#344728','#779952'],18:['#712821','#c84029'],22:['#24473c','#668956'],42:['#7a3721','#dc8041'],43:['#513653','#9e6492'],44:['#54412a','#dfb554']}
-function drawMan(x,y,k,dir,phase,load=0,action='',stroke=0,back=false,bend=0,heading=0,variant=0){
+function drawMan(x,y,k,dir,phase,load=0,action='',stroke=0,back=false,bend=0,heading=0,variant=0,gender=null){
 g.save();g.translate(x,y);g.scale(dir*.75,.75)
 oval('#20130e43',0,0,13,3.2);oval('#1b110e52',0,0,8,1.9)
 let work=['axe','hammer','pick','sickle'].includes(action)
-paintVillager(k,phase===null||work&&action!=='sickle'?-1:((phase%(2*Math.PI)+2*Math.PI)%(2*Math.PI))*8/Math.PI,load,action,stroke*10/Math.PI,back,bend*5,(t*1.7+k*.31)%4.1<.115,Math.sin(t*3.1+k*.73+x*.05+y*.02),heading,variant)
+paintVillager(k,phase===null||work&&action!=='sickle'?-1:((phase%(2*Math.PI)+2*Math.PI)%(2*Math.PI))*8/Math.PI,load,action,stroke*10/Math.PI,back,bend*5,(t*1.7+k*.31)%4.1<.115,Math.sin(t*3.1+k*.73+x*.05+y*.02),heading,variant,gender)
 g.restore()
 }
 const techLook=()=>s.learn
@@ -1173,11 +1173,11 @@ function garment(k,variant){
  const blend=(hex,tint,amount)=>'#'+[1,3,5].map((x,i)=>Math.round(parseInt(hex.slice(x,x+2),16)*(1-amount)+tint[i]*amount).toString(16).padStart(2,'0')).join('');
  const palette=base.map(color=>blend(color,variant===1?[105,110,69]:[141,91,76],.22));garmentVariants.set(key,palette);return palette;
 }
-function paintVillager(k,step,load,action,beat,back,bend,blink,breath,heading=0,variant=0){
+function paintVillager(k,step,load,action,beat,back,bend,blink,breath,heading=0,variant=0,gender=null){
 const depth=Math.sin(heading),vertical=Math.abs(depth)>.92
 const tech=techLook(),rank=action==='veteran'?2:tech[3]?2:tech[2]?1:0,tailor=tech[5]?2:tech[0]?1:0
 const [d,l]=garment(k,variant),ink='#211c22',boot='#472c24',hide='#895034',edge='#ca8851',skin=['#de905c','#bd835d','#d2ad83'][variant]||'#de905c',sun=['#ffcc8a','#f0bc87','#ffe0aa'][variant]||'#ffcc8a',brown=['#90462f','#70452c','#996b4c'][variant]||'#90462f',iron=rank?'#46617c':'#766052',silver=rank?'#e2f6ff':'#b99e7c',gold='#efb855'
-const apron=[2,5,15,16,42].includes(k),guard=k==18,miner=k>=12&&k<=14,hood=[17,22,9].includes(k),lady=[4,43].includes(k),log=load===24
+const apron=[2,5,15,16,42].includes(k),guard=k==18,miner=k>=12&&k<=14,hood=[17,22,9].includes(k),lady=gender===null?[4,43].includes(k):gender==='female',log=load===24
 const work=['axe','hammer','pick','sickle'].includes(action)
 const clock94=(beat/20%1+1)%1
 const ease94=x=>x*x*(3-2*x)
@@ -1412,7 +1412,7 @@ let [x,y]=pos
  if(window.LivingNavigation){pos=LivingNavigation.safeFoot([x,y],currentWorker,k);[x,y]=pos;}
  let p97=actorID(pos,k,pace);if(offMap(x,y))return
 list.push([y+3,()=>{g.save();g.globalAlpha=Math.max(0,Math.min(1,alpha))
-if(!carry&&!job&&pace&&[4,18,43,9].includes(k)&&darkness()>.28)job='torch';townsman(x,y,k,face,pace?(meters==null?pace*(carry?9.8:k==18?9.6:12.5)+k*1.43:strideAngle(meters,k,carry)):null,carry,job||(swing?(k==17?'axe':'sickle'):''),swing,Math.sin(heading)<-.35,bend,heading,(p97?.id??0)%3);personDetail(x,y,k,face,carry,pace,job)
+if(!carry&&!job&&pace&&[4,18,43,9].includes(k)&&darkness()>.28)job='torch';townsman(x,y,k,face,pace?(meters==null?pace*(carry?9.8:k==18?9.6:12.5)+k*1.43:strideAngle(meters,k,carry)):null,carry,job||(swing?(k==17?'axe':'sickle'):''),swing,Math.sin(heading)<-.35,bend,heading,(p97?.id??0)%3,p97?citizenGender(p97):null);personDetail(x,y,k,face,carry,pace,job)
 if(p97?.xp>=50&&!carry&&!bend&&!s.world.low){
  let rank=grade120(p97.xp),trim=['','#99734a','#d9d4bf','#ffcc61'][rank]
  limb(x-3,y-15,x+3,y-15,1.6,trim)
@@ -4349,15 +4349,21 @@ function regiments(){return '<hr><b>Obuka specijalista</b>'+ranks.map((x,i)=>B(x
 function ledger(){
 let w=s.world
 return B('Knjiga robe · 10 dana','s.world.stats=!s.world.stats;ui()')+(w.stats?R.map((x,i)=>'<div class="row">'+x+'<b>+'+(w.lastIn?.[i]||0)+' / −'+(w.lastOut?.[i]||0)+'</b></div>').join(''):'')}
+function citizenGender(p){
+ if(p.gender==='female'||p.gender==='male')return p.gender;
+ const first=String(p.name||'').split(' ')[0];
+ return p.gender=['Vera','Mila','Anica','Sofija','Zora','Dara','Mira','Vesna','Ana','Jelena','Milica','Danica','Mara','Jana'].includes(first)?'female':'male';
+}
 function peopleRoll(){
 let w=s.world,a=w.people??=[],houses=homes()
 w.serial??=0
 while(a.length<pop()){
 let id=w.serial++,name=['Petar','Vera','Mila','Ivan','Anica','Lazar','Vuk','Sofija','Ognjen','Zora','Stefan','Dara'][id%12]
-a.push({id,name:name+' '+(id+1),born:year()-(18+id*19%39),home:houses.length?houses[id%houses.length].slice(0,2):[0,0]})}
+a.push({id,gender:citizenGender({name}),name:name+' '+(id+1),born:year()-(18+id*19%39),home:houses.length?houses[id%houses.length].slice(0,2):[0,0]})}
 a.length=pop()
 let posts=s.build.filter((b,i)=>i&&working(b)&&!exhausted(b)).sort((a,b)=>(a[8]||0)-(b[8]||0))
 for(let p of a){
+citizenGender(p);
 if((p.home[0]===0&&p.home[1]===0&&houses.length)||!s.build.some(b=>!b[3]&&b[0]==p.home[0]&&b[1]==p.home[1]))p.home=(houses[p.id%houses.length]||s.build[0]).slice(0,2)
 p.job=null}
 for(let b of posts){let c=yard(b),p=a.find(p=>p.id===c.resident&&!p.job&&year()-p.born<65)||a.find(p=>!p.job&&year()-p.born<65)
@@ -4799,15 +4805,15 @@ function offMap(x,y,pad=110){
  return u<-pad*z||u>innerWidth+pad*z||w<-pad*z||w>innerHeight+pad*z
 }
 const figures=new Map()
-function townsman(x,y,k,dir,phase,load=0,action='',stroke=0,back=false,bend=0,heading=0,variant=0){
+function townsman(x,y,k,dir,phase,load=0,action='',stroke=0,back=false,bend=0,heading=0,variant=0,gender=null){
  if(phase===null||s.build.length<45||action||load||bend||g.canvas!==c||z>1.95)return drawMan(...arguments)
  let step=((Math.round(phase*24/Math.PI)%48)+48)%48
- let key=[k,step,back,variant,Math.round(heading*12/Math.PI),+!!s.learn[0],+!!s.learn[2],+!!s.learn[3],+!!s.learn[5],+!!s.learn[6]].join()
+ let key=[k,step,back,variant,gender,Math.round(heading*12/Math.PI),+!!s.learn[0],+!!s.learn[2],+!!s.learn[3],+!!s.learn[5],+!!s.learn[6]].join()
  let img=figures.get(key)
  if(!img){
  img=document.createElement('canvas');img.width=128;img.height=160
  let old=g,oldctx=ctx
- try{g=ctx=img.getContext('2d');g.scale(2,2);drawMan(32,65,k,1,step<0?null:step*Math.PI/24,0,'',0,back,0,heading,variant)}
+ try{g=ctx=img.getContext('2d');g.scale(2,2);drawMan(32,65,k,1,step<0?null:step*Math.PI/24,0,'',0,back,0,heading,variant,gender)}
  finally{g=old;ctx=oldctx}
  if(figures.size>=512)figures.delete(figures.keys().next().value)
  figures.set(key,img)}
@@ -4954,14 +4960,14 @@ function familyDay(){
  let p=people.find(p=>year()-p.born>=65&&!p.graduate)
  if(!p&&s.vacant>0&&housing()-s.vacant>=5){s.vacant--;p=peopleRoll().at(-1)}
  if(!p&&s.vacant===0){let home=houses.find(b=>b.slice(0,2).join()==child.home.join());if(home&&!home[18]){home[18]=1;p=peopleRoll().at(-1)}}if(!p)continue
- delete p.skills120;delete p.mind98;delete p.spouse120;Object.assign(p,{parents120:child.parents,name:child.name,home:child.home,born:year()-16,graduate:true,xp:Math.min(60,child.lessons*3)})
+ delete p.skills120;delete p.mind98;delete p.spouse120;Object.assign(p,{parents120:child.parents,name:child.name,gender:citizenGender(child),home:child.home,born:year()-16,graduate:true,xp:Math.min(60,child.lessons*3)})
  a.children.splice(a.children.indexOf(child),1);workforce()
  }}
  if(houses.length&&a.children.length<houses.length&&food()>=10){
  let b=houses.find(b=>!a.children.some(p=>p.home.join()==b.slice(0,2).join()))
  if(!b)return
  let id=a.born++,home=b.slice(0,2),parents=people.filter(p=>p.home.join()==home.join()).slice(0,2)
- s.world.feast={kind:1,end:s.day+5};eventLog(L('Rođenje deteta','Child born'));a.children.push({home,age:id<3?14-id:0,name:['Mira','Bogdan','Luka','Vesna','Ana','Marko'][id%6]+' '+(id+1),parents:parents.map(p=>p.name),lessons:0})
+ s.world.feast={kind:1,end:s.day+5};eventLog(L('Rođenje deteta','Child born'));a.children.push({home,age:id<3?14-id:0,gender:[0,3,4].includes(id%6)?'female':'male',name:['Mira','Bogdan','Luka','Vesna','Ana','Marko'][id%6]+' '+(id+1),parents:parents.map(p=>p.name),lessons:0})
  }}
 function settle(i){
  let b=s.build[i];if(!i||!b||!posts[b[2]]||!b[7]||!working(b)||yard(b).village)return
@@ -5842,7 +5848,7 @@ function animatePortrait(){
  let pad=$('icFace'),p=peopleById.get(s.world.selectedCitizen)
  if(!pad||!p||!$('menu').hidden)return
  let old=g,oldctx=ctx
- try{g=ctx=pad.getContext('2d');g.resetTransform();rect(glaze(0,0,0,130,'#856136','#221c18'),0,0,130,130);g.translate(64,211+2*Math.sin(t*4));g.scale(5,5);townsman(0,0,p.job?workDress(p.job[2]):4,1,null)}
+ try{g=ctx=pad.getContext('2d');g.resetTransform();rect(glaze(0,0,0,130,'#856136','#221c18'),0,0,130,130);g.translate(64,211+2*Math.sin(t*4));g.scale(5,5);townsman(0,0,p.job?workDress(p.job[2]):4,1,null,0,'',0,false,0,0,p.id%3,citizenGender(p))}
  finally{g=old;ctx=oldctx}
 }
 setInterval(animatePortrait,140)
