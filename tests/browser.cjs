@@ -22,6 +22,20 @@ const server=http.createServer((req,res)=>{
   await page.goto('http://127.0.0.1:'+server.address().port+'/',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.getElementById('menu')?.style.backgroundImage.includes('blob:'),{},{timeout:30000});
   await page.waitForFunction(()=>art.naturalWidth>0&&detail.naturalWidth>0&&rural.naturalWidth>0&&window.LivingRemastered?.ready()&&window.LivingGoods?.ready());
+  await page.evaluate(()=>{
+   for(const scale of [.76,.78,1])for(const slope of [0,Math.SQRT1_2,-Math.SQRT1_2]){
+    const car={moving:true,d:14*scale,pos:[14*scale,0]}
+    let contact
+    for(let d=1;d<=14;d+=.25){
+     const phase=9*teamPace(car,[d*scale,0],scale)
+     const [x,y,lift]=hoofStep(phase,slope)
+     const px=slope?d*Math.SQRT1_2+.86*x:d+x
+     const py=d*slope/2+.19*slope*x+y
+     contact??=[px,py]
+     if(lift||Math.hypot(px-contact[0],py-contact[1])>1e-6)throw Error('Sliding hoof during stance')
+    }
+   }
+  })
   const directions=await page.evaluate(()=>{
    const original=g,oldCtx=ctx,pad=document.createElement('canvas')
    pad.width=160;pad.height=140

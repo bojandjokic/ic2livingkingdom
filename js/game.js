@@ -2910,7 +2910,15 @@ coachSheet.onload=()=>{
  }
 }
 coachSheet.src='assets/graphics/graphics-09.png'
-function paintedHorse(x,y,dir,pace,coat){
+// One stride covers 24 ground units. During stance the hoof cancels body travel.
+// Undo the sprite's foreshortening and shear before applying the map projection.
+function hoofStep(phase,slope=0){
+ const support=.60
+ const [travel,lift,f]=pawCycle(phase,support,24*support)
+ const dx=slope?Math.SQRT1_2/.86:1
+ return [travel*dx,travel*slope*(.5-.19*dx)-lift*5.6,lift,f]
+}
+function paintedHorse(x,y,dir,pace,coat,slope=0){
  let parts=coachParts[coat===1?1:0],P=pace*9,bob=pace?.55*Math.cos(P*2):.19*Math.sin(t*2)
  g.save();g.translate(x,y);g.scale(dir,1)
  oval('#29190954',0,0,21,3.5)
@@ -2924,10 +2932,13 @@ function paintedHorse(x,y,dir,pace,coat){
  }
  function pair(far){
  for(let fore of [false,true]){
- let [shift,lift]=pace?pawCycle(P+(far?Math.PI:0)+(fore?1.55:0),.61,14.64):[far?-2:2,0]
+ let [shift,dy,lift,f]=pace?hoofStep(P+(far?Math.PI:0)+(fore?Math.PI/2:0),slope):[far?-2:2,0,0,0]
  let hip=(fore?421:148)+(far?-20:0),top=294+bob/.079
- let foot=hip+shift/.079,ground=552-lift*60
- let knee=hip+(fore?-10:-48)+shift*5+(fore?33:10)*lift,mid=412+2*bob-29*lift
+ let foot=hip+shift/.079,ground=552+dy/.079
+ // Fold the knee on lift-off, then reach forward before touchdown.
+ let fold=lift*(1.3-.6*f)
+ let knee=hip+(fore?-10:-48)+shift*5+(fore?65:-25)*fold
+ let mid=412+bob*6+dy*5-18*lift
  bone(parts.shin,knee,mid,21,foot,ground,141,35,-.12)
  bone(fore?parts.arm:parts.thigh,hip,top,fore?49:67,knee,mid,fore?115:128,fore?64:70,fore?.09:.36)
  }}
@@ -2938,17 +2949,17 @@ function paintedHorse(x,y,dir,pace,coat){
  pair(false)
  g.restore()
 }
-function horse(x,y,dir,pace=t,coat=0,harness=false){
+function horse(x,y,dir,pace=t,coat=0,harness=false,slope=0){
 g.save();g.translate(x,y);g.scale(dir,1)
-if(coachParts.length){g.restore();return paintedHorse(x,y,dir,pace,coat)}
+if(coachParts.length){g.restore();return paintedHorse(x,y,dir,pace,coat,slope)}
 let moving=pace!==0,P=pace*9,beat=moving?Math.cos(P*2)*.65:Math.sin(t*2)*.24
 let [base,light,shade,hair]=[['#934828','#c77a43','#5d2c20','#29191a'],['#b7afa1','#f2e5ca','#796f67','#514542'],['#493536','#79504a','#322327','#1a1418']][coat]
 let leather='#39201a',brass='#efbc61'
 oval('#25180f50',1,0,21,4)
 function leg(front,far){
  let phase=P+(far?Math.PI:0)+(front?1.55:0)
- let [travel,rise,f]=moving?pawCycle(phase,.61,14.64):[far?-2:2,0,0]
- let hip=front?10:-11,foot=hip+travel,h=-1.35-rise*(front?5:4.1)
+ let [travel,dy,rise,f]=moving?hoofStep(phase,slope):[far?-2:2,0,0,0]
+ let hip=front?10:-11,foot=hip+travel,h=-1.35+dy
  let elbow=hip+(front?-1.7:3.2)+travel*.29,ey=-12+beat-rise*1.1
  let knee=hip+(front?1:-2.8)+travel*.62+rise*(front?3:1),ky=-7.7-rise*2.6
  let pastern=foot-1.15-rise*(front?3:1.5),py=h-2.4
@@ -3024,8 +3035,8 @@ function endHorse(x,y,pace,grey,front){
  for(const far of [true,false])for(const side of [-1,1]){
   const fore=front!==far
   const [stride,lift]=pace?pawCycle(P+(side<0?Math.PI:0)+(fore?1.55:0),.61,14.64):[0,0]
-  const u=side*(far?3:5.5),v=(far?-5:4)+(front?1:-1)*stride*.46-lift*4
-  const knee=u+side*.65
+  const u=side*(far?3:5.5),v=(far?-5:4)+(front?1:-1)*stride*.5-lift*5.6
+  const knee=u+side*(.65+lift*1.3)
   limb(u,-20,knee,v-8,4,ink);limb(knee,v-8,u,v,2.7,ink)
   limb(u-.45,-19,knee-.4,v-8,2.6,far?'#543521':mid)
   limb(knee-.6,v-8,u-.6,v-1,.9,far?mid:light)
@@ -3137,7 +3148,7 @@ function angledWagon(x,y,sector,pace,item,cargo,merchant){
    if(endOn)endHorse(a,b,p,merchant&&!far,front)
    else{
     g.save();g.translate(a,b);g.transform(near*.86,S*.19,0,1,0,0)
-    horse(0,0,1,p,far?0:merchant?1:2,true);g.restore()
+    horse(0,0,1,p,far?0:merchant?1:2,true,S);g.restore()
    }
    const [ax,ay]=point(3,0,26),[bx,by]=endOn?point(28,v+5,28):[a+near*20,b+S*4-29]
    g.beginPath();g.moveTo(ax,ay);g.quadraticCurveTo((ax+bx)/2,(ay+by)/2+7,bx,by)
@@ -3330,6 +3341,12 @@ function traffic113(){
   }
  }
 }
+// Match the interpolated position used for rendering, in local wagon units.
+function teamPace(car,pos,scale){
+ if(!car?.moving)return 0
+ const remaining=Math.hypot(car.pos[0]-pos[0],2*(car.pos[1]-pos[1]))
+ return wagonPace(Math.max(0,car.d-remaining)/scale)
+}
 function location113(o){
  let a=o.car113
  if(!a)return o.path[0]
@@ -3342,7 +3359,7 @@ function caravanArt(list){
  list.push([y+4,()=>{
  g.save();g.translate(x,y);g.scale(.76,.76)
  const heading=a?.heading??wagonHeading(o.path[0],o.path[1]||o.path[0])
- wagon(-10*Math.cos(heading),-5*Math.sin(heading),face,a?.moving?wagonPace(a.d):0,-1,true,true,heading)
+ wagon(-10*Math.cos(heading),-5*Math.sin(heading),face,teamPace(a,[x,y],.76),-1,true,true,heading)
  if(o.parked){
  rect('#302115e6',-44,-66,88,15);g.fillStyle='#ffdf9a';g.textAlign='center';g.font='11px Georgia';g.fillText(L('Karavan','Caravan')+' · '+(s.caravan-s.day),0,-55)
  for(let i=0;i<3;i++)loadGoods(40,-24+i*9,10-i*3)
@@ -5199,7 +5216,7 @@ function caravanView(list){
  let f=Math.min(.999,(s.day+(clock+fraction())/8-trip.start)/trip.days),p=walkLine(trip.path,f),ahead=walkLine(trip.path,f+.001),dir=ahead[0]<p[0]?-1:1
  if(trip.safe113){
   p=location113(trip);dir=trip.car113?.face||dir
-  list.push([p[1]+2,()=>{g.save();g.translate(...p);g.scale(.78,.78);wagon(0,0,dir,trip.car113?.moving?wagonPace(trip.car113.d):0,trip.item,trip.qty,false,trip.car113?.heading??wagonHeading(p,ahead));g.restore()}])
+  list.push([p[1]+2,()=>{g.save();g.translate(...p);g.scale(.78,.78);wagon(0,0,dir,teamPace(trip.car113,p,.78),trip.item,trip.qty,false,trip.car113?.heading??wagonHeading(p,ahead));g.restore()}])
  }else cartArt(list,p,2,dir,trip.qty,trip.item,f<.999?linePace(trip.path,f):0,wagonHeading(p,ahead))
  if(trip.guard)for(let i of [-1,1])actor(list,[p[0]+i*24,p[1]+i*9],18,0,dir)
  if(trip.ambush>s.day)for(let i of [-1,1])actor(list,[p[0]+i*37,p[1]+14],17,0,-i)
