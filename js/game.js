@@ -1447,7 +1447,7 @@ function screenDensity(){return s.world?.low?Math.min(window.devicePixelRatio,.6
 function frame(now){
 let dt=Number.isFinite(now)?Math.min(.08,Math.max(0,(now-(frame.last??now-16))/1000)):1/60
 frame.last=now;if(!$('menu').hidden){requestAnimationFrame(frame);return}
-sceneStart();window.LivingNavigation?.beginFrame();framePop=0;framePop=population();t+=v*dt*.54
+sceneStart();window.LivingNavigation?.beginFrame();framePop=0;framePop=population();populationExpansion();t+=v*dt*.54
 if(c.width!=Math.round(innerWidth*screenDensity())||c.height!=Math.round(innerHeight*screenDensity())){c.width=Math.round(innerWidth*screenDensity());c.height=Math.round(innerHeight*screenDensity())}
 g.setTransform(screenDensity(),0,0,screenDensity(),0,0);rect('#233733',0,0,innerWidth,innerHeight)
 g.translate(innerWidth*($('menu').hidden?.43:.65)+X,innerHeight*.53+Y);let scale=$('menu').hidden?z:1.52;g.scale(scale,scale)
@@ -1795,6 +1795,7 @@ for(let j=Math.max(-radius,b[1]-r);j<=Math.min(radius,b[1]+r);j++)set.add(i+','+
 function territory(){
 if(s.surveyor)delete s.surveyor.done
 realm=new Set();cover(realm,s.build[0],2)
+for(const key of s.populationClaims??[])realm.add(key);
 let added=true
 while(added){
 let size=realm.size
@@ -1809,6 +1810,25 @@ let follow=new Map(edges.map(e=>[e[0]+','+e[1],e])),loop=[],edge=edges[0]
 while(edge&&loop.length<edges.length){loop.push(edge);edge=follow.get(edge[2]+','+edge[3]);if(edge===edges[0])break}
 if(loop.length===edges.length)edges=loop
 streetKey='';workforce()
+}
+// Population milestones grant permanent, contiguous land independently of garrisons.
+function populationExpansion(){
+ const milestone=Math.floor(population()/30);
+ if(milestone<=(s.populationMilestone??0)||!realm.size||!tiles.length)return;
+ const claims=s.populationClaims??=[];
+ const before=realm.size;
+ const root=s.build[0];
+ while((s.populationMilestone??0)<milestone){
+  const target=Math.ceil(realm.size*.10);
+  for(let n=0;n<target;n++){
+   const candidates=tiles.filter(p=>!owns(p.i,p.j)&&[[1,0],[-1,0],[0,1],[0,-1]].some(([di,dj])=>owns(p.i+di,p.j+dj)));
+   if(!candidates.length)break;
+   candidates.sort((a,b)=>(Number(a.k==='river')-Number(b.k==='river'))||(Number(!!a.peak)-Number(!!b.peak))||((a.i-root[0])**2+(a.j-root[1])**2-(b.i-root[0])**2-(b.j-root[1])**2)||a.i-b.i||a.j-b.j);
+   const p=candidates[0],key=p.i+','+p.j;claims.push(key);realm.add(key);
+  }
+  s.populationMilestone=(s.populationMilestone??0)+1;
+ }
+ if(realm.size>before){territory();ui();say(L('Rast stanovništva: teritorija proširena · ','Population growth: territory expanded · ')+before+' → '+realm.size);}
 }
 function border(){
 for(let p of tiles)if(!offMap(p.x,p.y)&&!owns(p.i,p.j))diamond('#0b162a70',p.x,p.y,60)
