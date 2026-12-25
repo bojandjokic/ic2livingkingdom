@@ -207,11 +207,11 @@ fieldArt=function(b){
   else grounded(g,'nature',10,x+Math.sin(t*2+i)*.7,y+3,14,Math.max(4,16*f));
  }
 };
-drawMan=function(x,y,k,dir,phase,load=0,action='',stroke=0,back=false,bend=0,heading=0,variant=0){
+drawMan=function(x,y,k,dir,phase,load=0,action='',stroke=0,back=false,bend=0,heading=0,variant=0,gender=null){
  // Keep the established articulated tool, carry and rear-facing poses until
  // those complete animation sheets are available.
  if(!has('people')||load||action||back||bend||Math.abs(dir)<.5)return classic.drawMan.apply(this,arguments);
- const row=k===18?2:[4,43].includes(k)?1:[9,22].includes(k)?3:0;
+ const row=gender==='female'?1:gender==='male'?(k===18?2:[9,22].includes(k)?3:0):k===18?2:[4,43].includes(k)?1:[9,22].includes(k)?3:0;
  const walk=phase!==null&&Number.isFinite(phase),f=walk?((phase%(Math.PI*2)+Math.PI*2)%(Math.PI*2))/(Math.PI*2):0;
  const index=row*4+(walk?[1,2,3,2][Math.floor(f*4)]:0),r=M.people[index],height=34,width=height*r[2]/r[3];
  g.save();g.translate(x,y);shadow(g,0,0,8,2.3,.24);g.scale(dir<0?-1:1,1);
